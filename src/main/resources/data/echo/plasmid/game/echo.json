@@ -1,0 +1,16 @@
+{
+  "type": "echo:echo",
+  "name": "Echo",
+  "description": ["Every round you play comes back as a ghost that fights for you."],
+  "icon": { "id": "minecraft:recovery_compass" },
+  "players": {
+    "min": 2,
+    "max": 2,
+    "threshold": 2
+  },
+  "round_seconds": 40,
+  "capture_seconds": 5,
+  "wins_needed": 4,
+  "countdown_seconds": 3,
+  "arrows": 12
+}
