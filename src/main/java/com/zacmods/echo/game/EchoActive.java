@@ -1,0 +1,559 @@
+package com.zacmods.echo.game;
+
+import com.zacmods.echo.game.map.EchoMap;
+import com.zacmods.echo.ghost.Ghost;
+import com.zacmods.echo.ghost.GhostCombat;
+import com.zacmods.echo.ghost.Recorder;
+import com.zacmods.echo.ghost.RoundRecording;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.item.ArrowItem;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import xyz.nucleoid.plasmid.api.game.GameCloseReason;
+import xyz.nucleoid.plasmid.api.game.GameSpace;
+import xyz.nucleoid.plasmid.api.game.common.GlobalWidgets;
+import xyz.nucleoid.plasmid.api.game.common.widget.SidebarWidget;
+import xyz.nucleoid.plasmid.api.game.event.GameActivityEvents;
+import xyz.nucleoid.plasmid.api.game.event.GamePlayerEvents;
+import xyz.nucleoid.plasmid.api.game.player.JoinOffer;
+import xyz.nucleoid.plasmid.api.game.rule.GameRuleType;
+import xyz.nucleoid.stimuli.event.EventResult;
+import xyz.nucleoid.stimuli.event.entity.EntityDamageEvent;
+import xyz.nucleoid.stimuli.event.entity.EntityDeathEvent;
+import xyz.nucleoid.stimuli.event.player.PlayerDeathEvent;
+import xyz.nucleoid.stimuli.event.player.PlayerRegenerateEvent;
+import xyz.nucleoid.stimuli.event.player.PlayerSwingHandEvent;
+import xyz.nucleoid.stimuli.event.projectile.ArrowFireEvent;
+import xyz.nucleoid.stimuli.event.projectile.ProjectileHitEvent;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The match: countdown, round, round end, repeated until one side has enough wins.
+ */
+public final class EchoActive {
+    private static final int ROUND_END_TICKS = 60;
+    private static final int MATCH_END_TICKS = 200;
+
+    private enum Phase { COUNTDOWN, ROUND, ROUND_END, MATCH_END }
+
+    private final EchoConfig config;
+    private final GameSpace gameSpace;
+    private final ServerLevel level;
+    private final EchoMap map;
+    private SidebarWidget sidebar;
+
+    private final EnumMap<Side, UUID> players = new EnumMap<>(Side.class);
+    private final Map<UUID, Side> sideById = new HashMap<>();
+    private final EnumMap<Side, Integer> wins = new EnumMap<>(Side.class);
+    private final EnumMap<Side, Integer> capture = new EnumMap<>(Side.class);
+
+    private final List<RoundRecording> recordings = new ArrayList<>();
+    private final List<Ghost> ghosts = new ArrayList<>();
+    private final Map<UUID, Ghost> ghostByEntity = new HashMap<>();
+    private final Recorder recorder = new Recorder();
+    private final GhostCombat combat;
+
+    private Phase phase = Phase.COUNTDOWN;
+    private int phaseTicks;
+    private int round;
+    private @Nullable Side matchWinner;
+
+    private EchoActive(EchoConfig config, GameSpace gameSpace, ServerLevel level, EchoMap map) {
+        this.config = config;
+        this.gameSpace = gameSpace;
+        this.level = level;
+        this.map = map;
+        this.combat = new GhostCombat(level, this::sideOf);
+        for (Side side : Side.values()) {
+            this.wins.put(side, 0);
+            this.capture.put(side, 0);
+        }
+    }
+
+    public static void open(EchoConfig config, GameSpace gameSpace, ServerLevel level, EchoMap map) {
+        gameSpace.setActivity(activity -> {
+            EchoActive active = new EchoActive(config, gameSpace, level, map);
+
+            GlobalWidgets widgets = GlobalWidgets.addTo(activity);
+            active.sidebar = widgets.addSidebar(Component.literal("ECHO").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+
+            activity.allow(GameRuleType.PVP);
+            activity.deny(GameRuleType.BREAK_BLOCKS);
+            activity.deny(GameRuleType.PLACE_BLOCKS);
+            activity.deny(GameRuleType.USE_BLOCKS);
+            activity.deny(GameRuleType.HUNGER);
+            activity.deny(GameRuleType.SATURATED_REGENERATION);
+            activity.deny(GameRuleType.FALL_DAMAGE);
+            activity.deny(GameRuleType.CRAFTING);
+            activity.deny(GameRuleType.THROW_ITEMS);
+            activity.deny(GameRuleType.PICKUP_ITEMS);
+            activity.deny(GameRuleType.MODIFY_ARMOR);
+            activity.deny(GameRuleType.SWAP_OFFHAND);
+            activity.deny(GameRuleType.PORTALS);
+
+            activity.listen(GameActivityEvents.ENABLE, active::onEnable);
+            activity.listen(GameActivityEvents.TICK, active::tick);
+            activity.listen(GameActivityEvents.DESTROY, reason -> active.removeGhosts());
+
+            activity.listen(GamePlayerEvents.OFFER, JoinOffer::acceptSpectators);
+            activity.listen(GamePlayerEvents.ACCEPT, acceptor -> acceptor
+                    .teleport(level, map.lobbyPos().add(0.0, 4.0, 0.0))
+                    .thenRunForEach(player -> player.setGameMode(GameType.SPECTATOR)));
+            activity.listen(GamePlayerEvents.REMOVE, active::onPlayerRemoved);
+
+            activity.listen(PlayerDeathEvent.EVENT, active::onPlayerDeath);
+            activity.listen(PlayerRegenerateEvent.EVENT, (player, amount) -> EventResult.DENY);
+            activity.listen(EntityDamageEvent.EVENT, active::onEntityDamage);
+            activity.listen(EntityDeathEvent.EVENT, active::onEntityDeath);
+            activity.listen(ProjectileHitEvent.ENTITY, active::onProjectileHit);
+            activity.listen(PlayerSwingHandEvent.EVENT, active::onSwing);
+            activity.listen(ArrowFireEvent.EVENT, active::onArrowFire);
+        });
+    }
+
+    // ---------------------------------------------------------------- lifecycle
+
+    private void onEnable() {
+        Side next = Side.A;
+        for (ServerPlayer player : this.gameSpace.getPlayers().participants()) {
+            if (next == null) {
+                player.setGameMode(GameType.SPECTATOR);
+                continue;
+            }
+            this.players.put(next, player.getUUID());
+            this.sideById.put(player.getUUID(), next);
+            player.sendSystemMessage(Component.literal("You are ").append(next.label())
+                    .append(Component.literal(". First to " + this.config.winsNeeded() + " round wins takes the match.")));
+            next = next == Side.A ? Side.B : null;
+        }
+
+        if (this.players.size() < 2) {
+            this.gameSpace.getPlayers().sendMessage(Component.literal("Echo needs two players.").withStyle(ChatFormatting.RED));
+            this.gameSpace.close(GameCloseReason.CANCELED);
+            return;
+        }
+
+        this.startCountdown();
+    }
+
+    private void tick() {
+        int t = this.phaseTicks++;
+
+        switch (this.phase) {
+            case COUNTDOWN -> this.tickCountdown(t);
+            case ROUND -> this.tickRound(t);
+            case ROUND_END -> {
+                if (t >= ROUND_END_TICKS) {
+                    if (this.matchWinner != null) {
+                        this.finishMatch();
+                    } else {
+                        this.startCountdown();
+                    }
+                }
+            }
+            case MATCH_END -> {
+                if (t >= MATCH_END_TICKS) {
+                    this.gameSpace.close(GameCloseReason.FINISHED);
+                }
+            }
+        }
+
+        if (t % 10 == 0) {
+            this.updateSidebar();
+        }
+    }
+
+    // ---------------------------------------------------------------- countdown
+
+    private void startCountdown() {
+        this.round++;
+        this.phase = Phase.COUNTDOWN;
+        this.phaseTicks = 0;
+        for (Side side : Side.values()) {
+            this.capture.put(side, 0);
+        }
+
+        this.clearArrows();
+        this.removeGhosts();
+        for (RoundRecording recording : this.recordings) {
+            Ghost ghost = new Ghost(recording);
+            ghost.spawn(this.level);
+            if (ghost.entity() != null) {
+                this.ghosts.add(ghost);
+                this.ghostByEntity.put(ghost.entity().getUUID(), ghost);
+                this.sideById.put(ghost.entity().getUUID(), ghost.side());
+            }
+        }
+
+        for (Side side : Side.values()) {
+            ServerPlayer player = this.player(side);
+            if (player != null) {
+                this.resetPlayer(player, side);
+            }
+        }
+
+        int ghostCount = this.ghosts.size();
+        this.gameSpace.getPlayers().showTitle(
+                Component.literal("Round " + this.round).withStyle(ChatFormatting.GOLD),
+                Component.literal(ghostCount == 0 ? "No ghosts yet" : ghostCount + " ghosts in play").withStyle(ChatFormatting.GRAY),
+                5, 40, 10);
+        this.updateSidebar();
+    }
+
+    private void tickCountdown(int t) {
+        // Hold players on their spawn until the round starts
+        for (Side side : Side.values()) {
+            ServerPlayer player = this.player(side);
+            if (player == null) {
+                continue;
+            }
+            Vec3 spawn = this.map.spawnPos(side);
+            double dx = player.getX() - spawn.x;
+            double dz = player.getZ() - spawn.z;
+            if (dx * dx + dz * dz > 0.0625) {
+                player.teleportTo(this.level, spawn.x, spawn.y, spawn.z, Set.of(), player.getYRot(), player.getXRot(), false);
+            }
+        }
+
+        int countdown = this.config.countdownTicks();
+        if (t >= countdown) {
+            this.beginRound();
+            return;
+        }
+        if ((countdown - t) % 20 == 0) {
+            int seconds = (countdown - t) / 20;
+            this.gameSpace.getPlayers().showTitle(Component.literal(String.valueOf(seconds)).withStyle(ChatFormatting.YELLOW), 0, 20, 0);
+            this.gameSpace.getPlayers().playSound(SoundEvents.NOTE_BLOCK_HAT.value());
+        }
+    }
+
+    // ---------------------------------------------------------------- round
+
+    private void beginRound() {
+        this.phase = Phase.ROUND;
+        this.phaseTicks = 0;
+
+        Map<ServerPlayer, Side> live = new LinkedHashMap<>();
+        for (Side side : Side.values()) {
+            ServerPlayer player = this.player(side);
+            if (player != null) {
+                live.put(player, side);
+            }
+        }
+        this.recorder.start(live);
+
+        this.gameSpace.getPlayers().showTitle(Component.literal("GO").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), 0, 15, 5);
+        this.gameSpace.getPlayers().playSound(SoundEvents.NOTE_BLOCK_PLING.value());
+    }
+
+    private void tickRound(int t) {
+        this.recorder.capture(t);
+        for (Ghost ghost : this.ghosts) {
+            ghost.tick(t, this.combat);
+        }
+
+        for (Side side : Side.values()) {
+            ServerPlayer player = this.player(side);
+            if (player != null && this.map.isOutOfBounds(player.position())) {
+                this.endRound(side.other(), player.getName().getString() + " left the arena");
+                return;
+            }
+        }
+
+        Side captured = this.tickCore();
+        if (captured != null) {
+            this.endRound(captured, captured.label().getString() + " captured the Core");
+            return;
+        }
+
+        if (t + 1 >= this.config.roundTicks()) {
+            int a = this.capture.get(Side.A);
+            int b = this.capture.get(Side.B);
+            Side leader = a > b ? Side.A : b > a ? Side.B : null;
+            this.endRound(leader, leader == null ? "Time ran out, tied on the Core" : "Time ran out, " + leader.label().getString() + " held the Core longer");
+        }
+    }
+
+    /** Counts live players and living ghosts on the Core; returns the side that just finished capturing. */
+    private @Nullable Side tickCore() {
+        AABB core = this.map.coreBox();
+        boolean a = false;
+        boolean b = false;
+
+        for (Side side : Side.values()) {
+            ServerPlayer player = this.player(side);
+            if (player != null && player.isAlive() && !player.isSpectator() && core.intersects(player.getBoundingBox())) {
+                if (side == Side.A) a = true; else b = true;
+            }
+        }
+        for (Ghost ghost : this.ghosts) {
+            if (ghost.isActive() && core.intersects(ghost.entity().getBoundingBox())) {
+                if (ghost.side() == Side.A) a = true; else b = true;
+            }
+        }
+
+        if (a != b) {
+            Side holder = a ? Side.A : Side.B;
+            int progress = this.capture.merge(holder, 1, Integer::sum);
+            if (progress % 4 == 0) {
+                Vec3 c = core.getCenter();
+                this.level.sendParticles(ParticleTypes.END_ROD, c.x, core.minY + 0.2, c.z, 4, 1.0, 0.1, 1.0, 0.01);
+            }
+            if (progress >= this.config.captureTicks()) {
+                return holder;
+            }
+        }
+
+        if (this.phaseTicks % 4 == 0) {
+            this.gameSpace.getPlayers().sendActionBar(this.coreStatus(a, b));
+        }
+        return null;
+    }
+
+    private Component coreStatus(boolean a, boolean b) {
+        MutableComponent text = Component.literal("Core  ");
+        text.append(Side.A.label().append(String.format(" %.1fs", this.capture.get(Side.A) / 20.0F)));
+        text.append(Component.literal("  |  ").withStyle(ChatFormatting.DARK_GRAY));
+        text.append(Side.B.label().append(String.format(" %.1fs", this.capture.get(Side.B) / 20.0F)));
+        if (a && b) {
+            text.append(Component.literal("  contested").withStyle(ChatFormatting.YELLOW));
+        }
+        text.append(Component.literal("  /  " + this.config.captureSeconds() + "s").withStyle(ChatFormatting.GRAY));
+        return text;
+    }
+
+    private void endRound(@Nullable Side winner, String reason) {
+        if (this.phase != Phase.ROUND) {
+            return;
+        }
+        this.phase = Phase.ROUND_END;
+        this.phaseTicks = 0;
+        this.recordings.addAll(this.recorder.finish(this.round));
+
+        Component title;
+        if (winner != null) {
+            int total = this.wins.merge(winner, 1, Integer::sum);
+            title = winner.label().append(Component.literal(" wins round " + this.round));
+            if (total >= this.config.winsNeeded()) {
+                this.matchWinner = winner;
+            }
+        } else {
+            title = Component.literal("Round " + this.round + " is a draw").withStyle(ChatFormatting.GRAY);
+        }
+
+        this.gameSpace.getPlayers().showTitle(title, Component.literal(reason).withStyle(ChatFormatting.GRAY), 5, 50, 10);
+        this.gameSpace.getPlayers().sendMessage(Component.literal("» ").withStyle(ChatFormatting.DARK_GRAY)
+                .append(title).append(Component.literal(" (" + reason + ")").withStyle(ChatFormatting.GRAY)));
+        this.gameSpace.getPlayers().playSound(SoundEvents.PLAYER_LEVELUP);
+        this.updateSidebar();
+    }
+
+    private void finishMatch() {
+        this.phase = Phase.MATCH_END;
+        this.phaseTicks = 0;
+        this.removeGhosts();
+        this.clearArrows();
+
+        Side winner = this.matchWinner;
+        if (winner == null) {
+            return;
+        }
+        ServerPlayer player = this.player(winner);
+        String name = player != null ? player.getName().getString() : winner.label().getString();
+        Component title = Component.literal(name + " wins Echo!").withStyle(winner.color(), ChatFormatting.BOLD);
+        Component score = Component.literal(this.wins.get(Side.A) + " - " + this.wins.get(Side.B)).withStyle(ChatFormatting.GRAY);
+        this.gameSpace.getPlayers().showTitle(title, score, 10, 80, 20);
+        this.gameSpace.getPlayers().sendMessage(title);
+        this.gameSpace.getPlayers().playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE);
+        this.updateSidebar();
+    }
+
+    // ---------------------------------------------------------------- events
+
+    private EventResult onPlayerDeath(ServerPlayer player, DamageSource source) {
+        player.setHealth(player.getMaxHealth());
+        Side side = this.sideOf(player);
+        if (this.phase == Phase.ROUND && side != null) {
+            this.endRound(side.other(), player.getName().getString() + " was killed");
+        }
+        return EventResult.DENY;
+    }
+
+    private EventResult onEntityDamage(LivingEntity victim, DamageSource source, float amount) {
+        Side victimSide = this.sideOf(victim);
+        if (victimSide == null) {
+            return EventResult.PASS;
+        }
+        if (this.phase != Phase.ROUND) {
+            return EventResult.DENY;
+        }
+        Entity attacker = source.getEntity();
+        if (attacker != null && this.sideOf(attacker) == victimSide) {
+            return EventResult.DENY; // no friendly fire, including from your own ghosts
+        }
+        return EventResult.PASS;
+    }
+
+    private EventResult onEntityDeath(LivingEntity entity, DamageSource source) {
+        Ghost ghost = this.ghostByEntity.get(entity.getUUID());
+        if (ghost == null) {
+            return EventResult.PASS;
+        }
+        ghost.kill();
+        this.gameSpace.getPlayers().sendMessage(Component.literal("✖ ").withStyle(ChatFormatting.DARK_GRAY)
+                .append(ghost.side().label()).append(Component.literal(" ghost from round " + ghost.round() + " destroyed").withStyle(ChatFormatting.GRAY)));
+        return EventResult.DENY;
+    }
+
+    private EventResult onProjectileHit(Projectile projectile, EntityHitResult hit) {
+        Entity owner = projectile.getOwner();
+        if (owner == null) {
+            return EventResult.PASS;
+        }
+        Side ownerSide = this.sideOf(owner);
+        if (ownerSide != null && ownerSide == this.sideOf(hit.getEntity())) {
+            return EventResult.DENY; // arrows pass through your own side
+        }
+        return EventResult.PASS;
+    }
+
+    private void onSwing(ServerPlayer player, InteractionHand hand) {
+        if (this.phase == Phase.ROUND && hand == InteractionHand.MAIN_HAND) {
+            this.recorder.onSwing(player);
+        }
+    }
+
+    private EventResult onArrowFire(ServerPlayer player, ItemStack tool, ArrowItem arrowItem, int remainingUseTicks, AbstractArrow projectile) {
+        if (this.phase != Phase.ROUND) {
+            return EventResult.DENY;
+        }
+        projectile.pickup = AbstractArrow.Pickup.DISALLOWED;
+        int charge = tool.getUseDuration(player) - remainingUseTicks;
+        this.recorder.onArrow(player, BowItem.getPowerForTime(charge));
+        return EventResult.PASS;
+    }
+
+    private void onPlayerRemoved(ServerPlayer player) {
+        Side side = this.sideOf(player);
+        if (side == null || !player.getUUID().equals(this.players.get(side))) {
+            return;
+        }
+        this.players.remove(side);
+        if (this.phase != Phase.MATCH_END) {
+            this.gameSpace.getPlayers().sendMessage(Component.literal(player.getName().getString() + " left the match.").withStyle(ChatFormatting.GRAY));
+            this.matchWinner = side.other();
+            this.finishMatch();
+        }
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private @Nullable Side sideOf(Entity entity) {
+        return this.sideById.get(entity.getUUID());
+    }
+
+    private @Nullable ServerPlayer player(Side side) {
+        UUID id = this.players.get(side);
+        if (id == null) {
+            return null;
+        }
+        ServerPlayer player = this.gameSpace.getServer().getPlayerList().getPlayer(id);
+        return player != null && player.level() == this.level ? player : null;
+    }
+
+    private void resetPlayer(ServerPlayer player, Side side) {
+        Vec3 spawn = this.map.spawnPos(side);
+        player.setGameMode(GameType.ADVENTURE);
+        player.teleportTo(this.level, spawn.x, spawn.y, spawn.z, Set.of(), this.map.spawnYaw(side), 0.0F, true);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.setHealth(player.getMaxHealth());
+        player.clearFire();
+        player.removeAllEffects();
+        player.getFoodData().setFoodLevel(20);
+
+        var inventory = player.getInventory();
+        inventory.clearContent();
+        inventory.setItem(0, new ItemStack(Items.IRON_SWORD));
+        inventory.setItem(1, new ItemStack(Items.BOW));
+        inventory.setItem(8, new ItemStack(Items.ARROW, this.config.arrows()));
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+        player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+    }
+
+    private void removeGhosts() {
+        for (Ghost ghost : this.ghosts) {
+            if (ghost.entity() != null) {
+                this.ghostByEntity.remove(ghost.entity().getUUID());
+                this.sideById.remove(ghost.entity().getUUID());
+            }
+            ghost.remove();
+        }
+        this.ghosts.clear();
+    }
+
+    private void clearArrows() {
+        AABB area = this.map.bounds().asBox().inflate(16.0);
+        for (Entity arrow : this.level.getEntities((Entity) null, area, e -> e instanceof AbstractArrow)) {
+            arrow.discard();
+        }
+    }
+
+    private void updateSidebar() {
+        if (this.sidebar == null) {
+            return;
+        }
+        long ghostsAlive = this.ghosts.stream().filter(Ghost::isActive).count();
+        int secondsLeft = this.phase == Phase.ROUND
+                ? Math.max(0, (this.config.roundTicks() - this.phaseTicks) / 20)
+                : this.config.roundSeconds();
+
+        this.sidebar.set(b -> {
+            b.add(CommonComponents.EMPTY);
+            b.add(Component.literal("Round ").withStyle(ChatFormatting.GRAY).append(Component.literal(String.valueOf(this.round)).withStyle(ChatFormatting.WHITE)));
+            b.add(Component.literal("Time ").withStyle(ChatFormatting.GRAY).append(Component.literal(secondsLeft + "s").withStyle(ChatFormatting.WHITE)));
+            b.add(CommonComponents.EMPTY);
+            b.add(this.scoreLine(Side.A));
+            b.add(this.scoreLine(Side.B));
+            b.add(Component.literal("First to " + this.config.winsNeeded()).withStyle(ChatFormatting.DARK_GRAY));
+            b.add(CommonComponents.EMPTY);
+            b.add(Component.literal("Ghosts ").withStyle(ChatFormatting.GRAY).append(Component.literal(String.valueOf(ghostsAlive)).withStyle(ChatFormatting.AQUA)));
+        });
+    }
+
+    private Component scoreLine(Side side) {
+        ServerPlayer player = this.player(side);
+        String name = player != null ? player.getName().getString() : "—";
+        return side.label().append(Component.literal(" " + name + ": ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(String.valueOf(this.wins.get(side))).withStyle(ChatFormatting.WHITE));
+    }
+}

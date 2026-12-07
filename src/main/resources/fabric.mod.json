@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "echo",
+  "version": "${version}",
+  "name": "Echo",
+  "description": "A 1v1 arena minigame where every round you played comes back as a ghost that fights beside you. Server-side only; built on Plasmid.",
+  "authors": ["ZacMods"],
+  "contact": {
+    "sources": "https://github.com/zacmods/echo"
+  },
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.zacmods.echo.Echo"]
+  },
+  "mixins": ["echo.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.19.0",
+    "fabric-api": "*",
+    "plasmid": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}

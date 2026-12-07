@@ -1,0 +1,160 @@
+package com.zacmods.echo.ghost;
+
+import com.zacmods.echo.game.Side;
+import com.zacmods.echo.mixin.MannequinAccessor;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.decoration.Mannequin;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ResolvableProfile;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * One replaying copy of a player from an earlier round: a vanilla mannequin
+ * moved through the recorded frames.
+ */
+public final class Ghost {
+    /** Ticks for an iron sword to recharge fully (attack speed 1.6). */
+    private static final float SWORD_RECHARGE_TICKS = 12.5F;
+
+    private final RoundRecording recording;
+    private @Nullable Mannequin entity;
+    private boolean dead;
+    private boolean finished;
+    private int lastSwingTick = -100;
+    private Frame.HeldItem shownItem = null;
+
+    public Ghost(RoundRecording recording) {
+        this.recording = recording;
+    }
+
+    public Side side() {
+        return this.recording.side();
+    }
+
+    public int round() {
+        return this.recording.round();
+    }
+
+    public @Nullable Mannequin entity() {
+        return this.entity;
+    }
+
+    /** True while the ghost is in the world and still replaying. */
+    public boolean isActive() {
+        return this.entity != null && !this.dead && !this.finished && !this.entity.isRemoved();
+    }
+
+    public void spawn(ServerLevel level) {
+        Mannequin mannequin = new Mannequin(EntityType.MANNEQUIN, level);
+        MannequinAccessor accessor = (MannequinAccessor) mannequin;
+        accessor.echo$setProfile(ResolvableProfile.createResolved(this.recording.profile()));
+        accessor.echo$setImmovable(true);
+        accessor.echo$setDescription(Component.literal("Round " + this.recording.round()));
+        accessor.echo$setHideDescription(true);
+
+        mannequin.setCustomName(Component.literal(this.recording.playerName() + " · R" + this.recording.round())
+                .withStyle(this.side().color()));
+        mannequin.setCustomNameVisible(true);
+        mannequin.setNoGravity(true);
+        mannequin.setSilent(true);
+
+        mannequin.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        mannequin.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        mannequin.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+        mannequin.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+
+        this.entity = mannequin;
+        this.applyFrame(this.recording.frames().getFirst());
+        level.addFreshEntity(mannequin);
+    }
+
+    /** Replays tick {@code t} of the recording. */
+    public void tick(int t, GhostCombat combat) {
+        if (!this.isActive()) {
+            return;
+        }
+        if (t >= this.recording.length()) {
+            this.fadeOut();
+            return;
+        }
+
+        this.applyFrame(this.recording.frames().get(t));
+
+        for (GhostEvent event : this.recording.eventsAt(t)) {
+            switch (event) {
+                case GhostEvent.Swing swing -> {
+                    float strength = Math.clamp((t - this.lastSwingTick + 0.5F) / SWORD_RECHARGE_TICKS, 0.0F, 1.0F);
+                    this.lastSwingTick = t;
+                    this.entity.swing(InteractionHand.MAIN_HAND);
+                    combat.melee(this, strength);
+                }
+                case GhostEvent.ArrowShot shot -> combat.shoot(this, shot.power());
+            }
+        }
+    }
+
+    private void applyFrame(Frame frame) {
+        Mannequin e = this.entity;
+        if (e == null) {
+            return;
+        }
+        e.setPos(frame.x(), frame.y(), frame.z());
+        e.setYRot(frame.yaw());
+        e.setXRot(frame.pitch());
+        e.setYHeadRot(frame.headYaw());
+        e.setYBodyRot(frame.bodyYaw());
+        e.setPose(frame.sneaking() ? Pose.CROUCHING : Pose.STANDING);
+
+        if (frame.held() != this.shownItem) {
+            this.shownItem = frame.held();
+            ItemStack stack = switch (frame.held()) {
+                case SWORD -> new ItemStack(Items.IRON_SWORD);
+                case BOW -> new ItemStack(Items.BOW);
+                case NONE -> ItemStack.EMPTY;
+            };
+            e.setItemSlot(EquipmentSlot.MAINHAND, stack);
+        }
+    }
+
+    /** Called when the ghost's health runs out this round. */
+    public void kill() {
+        if (this.entity == null || this.dead) {
+            return;
+        }
+        this.dead = true;
+        if (this.entity.level() instanceof ServerLevel level) {
+            level.sendParticles(ParticleTypes.SOUL, this.entity.getX(), this.entity.getY() + 1.0, this.entity.getZ(), 16, 0.3, 0.6, 0.3, 0.02);
+            level.playSound(null, this.entity.getX(), this.entity.getY(), this.entity.getZ(), SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
+        }
+        this.entity.discard();
+    }
+
+    /** Called when the recording runs out. */
+    private void fadeOut() {
+        this.finished = true;
+        if (this.entity == null) {
+            return;
+        }
+        if (this.entity.level() instanceof ServerLevel level) {
+            level.sendParticles(ParticleTypes.POOF, this.entity.getX(), this.entity.getY() + 1.0, this.entity.getZ(), 12, 0.3, 0.5, 0.3, 0.02);
+        }
+        this.entity.discard();
+    }
+
+    /** Removes the entity without effects (round over or game closing). */
+    public void remove() {
+        if (this.entity != null && !this.entity.isRemoved()) {
+            this.entity.discard();
+        }
+        this.finished = true;
+    }
+}
