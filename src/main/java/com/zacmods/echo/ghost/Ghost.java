@@ -8,13 +8,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ResolvableProfile;
+import net.minecraft.world.item.component.SwingAnimation;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -54,7 +55,7 @@ public final class Ghost {
     }
 
     public void spawn(ServerLevel level) {
-        Mannequin mannequin = new Mannequin(EntityType.MANNEQUIN, level);
+        Mannequin mannequin = new Mannequin(EntityTypes.MANNEQUIN, level);
         MannequinAccessor accessor = (MannequinAccessor) mannequin;
         accessor.echo$setProfile(ResolvableProfile.createResolved(this.recording.profile()));
         accessor.echo$setImmovable(true);
@@ -94,7 +95,7 @@ public final class Ghost {
                 case GhostEvent.Swing swing -> {
                     float strength = Math.clamp((t - this.lastSwingTick + 0.5F) / SWORD_RECHARGE_TICKS, 0.0F, 1.0F);
                     this.lastSwingTick = t;
-                    this.entity.swing(InteractionHand.MAIN_HAND);
+                    this.entity.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
                     combat.melee(this, strength);
                 }
                 case GhostEvent.ArrowShot shot -> combat.shoot(this, shot.power());

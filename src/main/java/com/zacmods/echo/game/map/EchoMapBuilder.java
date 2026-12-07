@@ -108,8 +108,8 @@ public final class EchoMapBuilder {
         fill(t, -16, floor + 1, -1, -16, floor + 1, 1, ledge);
 
         // Spawn pads and the Core pad
-        fill(t, -1, floor, -18, 1, floor, -16, Blocks.BLUE_CONCRETE.defaultBlockState());
-        fill(t, -1, floor, 16, 1, floor, 18, Blocks.RED_CONCRETE.defaultBlockState());
+        fill(t, -1, floor, -18, 1, floor, -16, Blocks.CONCRETE.blue().defaultBlockState());
+        fill(t, -1, floor, 16, 1, floor, 18, Blocks.CONCRETE.red().defaultBlockState());
         fill(t, -1, floor, -1, 1, floor, 1, Blocks.SEA_LANTERN.defaultBlockState());
 
         BlockBounds spawnA = BlockBounds.ofBlock(new BlockPos(0, floor + 1, -17));
