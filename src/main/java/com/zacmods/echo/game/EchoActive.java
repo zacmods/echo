@@ -13,6 +13,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -36,6 +37,7 @@ import xyz.nucleoid.plasmid.api.game.common.widget.SidebarWidget;
 import xyz.nucleoid.plasmid.api.game.event.GameActivityEvents;
 import xyz.nucleoid.plasmid.api.game.event.GamePlayerEvents;
 import xyz.nucleoid.plasmid.api.game.player.JoinOffer;
+import xyz.nucleoid.plasmid.api.game.player.PlayerIterable;
 import xyz.nucleoid.plasmid.api.game.rule.GameRuleType;
 import xyz.nucleoid.stimuli.event.EventResult;
 import xyz.nucleoid.stimuli.event.entity.EntityDamageEvent;
@@ -125,7 +127,7 @@ public final class EchoActive {
 
             activity.listen(GamePlayerEvents.OFFER, JoinOffer::acceptSpectators);
             activity.listen(GamePlayerEvents.ACCEPT, acceptor -> acceptor
-                    .teleport(level, map.lobbyPos().add(0.0, 4.0, 0.0))
+                    .teleport(level, map.spectatorPos())
                     .thenRunForEach(player -> player.setGameMode(GameType.SPECTATOR)));
             activity.listen(GamePlayerEvents.REMOVE, active::onPlayerRemoved);
 
@@ -145,7 +147,7 @@ public final class EchoActive {
         Side next = Side.A;
         for (ServerPlayer player : this.gameSpace.getPlayers().participants()) {
             if (next == null) {
-                player.setGameMode(GameType.SPECTATOR);
+                this.makeSpectator(player);
                 continue;
             }
             this.players.put(next, player.getUUID());
@@ -221,10 +223,18 @@ public final class EchoActive {
         }
 
         int ghostCount = this.ghosts.size();
+        MutableComponent subtitle = Component.literal(ghostCount == 0 ? "No ghosts yet" : ghostCount + " ghosts in play").withStyle(ChatFormatting.GRAY);
+        Component matchPoint = this.matchPointText();
+        if (matchPoint != null) {
+            subtitle.append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY)).append(matchPoint);
+        }
         this.gameSpace.getPlayers().showTitle(
                 Component.literal("Round " + this.round).withStyle(ChatFormatting.GOLD),
-                Component.literal(ghostCount == 0 ? "No ghosts yet" : ghostCount + " ghosts in play").withStyle(ChatFormatting.GRAY),
+                subtitle,
                 5, 40, 10);
+        if (ghostCount > 0) {
+            this.gameSpace.getPlayers().playSound(SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 0.6F, 0.7F);
+        }
         this.updateSidebar();
     }
 
@@ -288,10 +298,16 @@ public final class EchoActive {
             }
         }
 
-        Side captured = this.tickCore();
+        Side captured = this.tickCore(t);
         if (captured != null) {
             this.endRound(captured, captured.label().getString() + " captured the Core");
             return;
+        }
+
+        int ticksLeft = this.config.roundTicks() - t;
+        if (ticksLeft <= 100 && ticksLeft > 0 && ticksLeft % 20 == 0) {
+            this.gameSpace.getPlayers().sendActionBar(Component.literal(ticksLeft / 20 + "s left").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+            this.gameSpace.getPlayers().playSound(SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.PLAYERS, 1.0F, 1.6F);
         }
 
         if (t + 1 >= this.config.roundTicks()) {
@@ -303,7 +319,7 @@ public final class EchoActive {
     }
 
     /** Counts live players and living ghosts on the Core; returns the side that just finished capturing. */
-    private @Nullable Side tickCore() {
+    private @Nullable Side tickCore(int t) {
         AABB core = this.map.coreBox();
         boolean a = false;
         boolean b = false;
@@ -327,12 +343,20 @@ public final class EchoActive {
                 Vec3 c = core.getCenter();
                 this.level.sendParticles(ParticleTypes.END_ROD, c.x, core.minY + 0.2, c.z, 4, 1.0, 0.1, 1.0, 0.01);
             }
+            if (progress % 20 == 0 && progress < this.config.captureTicks()) {
+                // Rising chime: one per second of capture, higher as it nears completion
+                float pitch = 0.6F + 1.2F * progress / (float) this.config.captureTicks();
+                this.gameSpace.getPlayers().playSound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.8F, pitch);
+            }
             if (progress >= this.config.captureTicks()) {
                 return holder;
             }
         }
 
-        if (this.phaseTicks % 4 == 0) {
+        // Leave the "Xs left" warning on screen for half a second before the Core status returns
+        int ticksLeft = this.config.roundTicks() - t;
+        boolean warning = ticksLeft <= 100 && (ticksLeft % 20 == 0 || ticksLeft % 20 >= 10);
+        if (t % 4 == 0 && !warning) {
             this.gameSpace.getPlayers().sendActionBar(this.coreStatus(a, b));
         }
         return null;
@@ -369,10 +393,24 @@ public final class EchoActive {
             title = Component.literal("Round " + this.round + " is a draw").withStyle(ChatFormatting.GRAY);
         }
 
-        this.gameSpace.getPlayers().showTitle(title, Component.literal(reason).withStyle(ChatFormatting.GRAY), 5, 50, 10);
+        Component subtitle = Component.literal(reason).withStyle(ChatFormatting.GRAY);
+        for (ServerPlayer viewer : this.gameSpace.getPlayers()) {
+            Side side = this.liveSideOf(viewer);
+            PlayerIterable one = only(viewer);
+            if (side == null || winner == null) {
+                // Spectators and draws: neutral title
+                one.showTitle(title, subtitle, 5, 50, 10);
+                one.playSound(winner == null ? SoundEvents.NOTE_BLOCK_BASS.value() : SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+            } else if (side == winner) {
+                one.showTitle(Component.literal("Round won").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), subtitle, 5, 50, 10);
+                one.playSound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+            } else {
+                one.showTitle(Component.literal("Round lost").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), subtitle, 5, 50, 10);
+                one.playSound(SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 1.0F, 0.5F);
+            }
+        }
         this.gameSpace.getPlayers().sendMessage(Component.literal("» ").withStyle(ChatFormatting.DARK_GRAY)
                 .append(title).append(Component.literal(" (" + reason + ")").withStyle(ChatFormatting.GRAY)));
-        this.gameSpace.getPlayers().playSound(SoundEvents.PLAYER_LEVELUP);
         this.updateSidebar();
     }
 
@@ -476,6 +514,36 @@ public final class EchoActive {
 
     // ---------------------------------------------------------------- helpers
 
+    private static PlayerIterable only(ServerPlayer player) {
+        return () -> List.of(player).iterator();
+    }
+
+    /** The side this player is the live player for, or null for spectators. */
+    private @Nullable Side liveSideOf(ServerPlayer player) {
+        Side side = this.sideOf(player);
+        return side != null && player.getUUID().equals(this.players.get(side)) ? side : null;
+    }
+
+    private void makeSpectator(ServerPlayer player) {
+        Vec3 pos = this.map.spectatorPos();
+        player.setGameMode(GameType.SPECTATOR);
+        player.teleportTo(this.level, pos.x, pos.y, pos.z, Set.of(), player.getYRot(), 60.0F, true);
+        player.sendSystemMessage(Component.literal("You are spectating this match.").withStyle(ChatFormatting.GRAY));
+    }
+
+    /** "Match point: Blue", "Match point: both", or null when no side is one win away. */
+    private @Nullable Component matchPointText() {
+        int need = this.config.winsNeeded() - 1;
+        boolean a = this.wins.get(Side.A) == need;
+        boolean b = this.wins.get(Side.B) == need;
+        if (!a && !b) {
+            return null;
+        }
+        MutableComponent text = Component.literal("Match point: ").withStyle(ChatFormatting.GOLD);
+        return a && b ? text.append(Component.literal("both").withStyle(ChatFormatting.YELLOW))
+                : text.append((a ? Side.A : Side.B).label());
+    }
+
     private @Nullable Side sideOf(Entity entity) {
         return this.sideById.get(entity.getUUID());
     }
@@ -540,11 +608,14 @@ public final class EchoActive {
         this.sidebar.set(b -> {
             b.add(CommonComponents.EMPTY);
             b.add(Component.literal("Round ").withStyle(ChatFormatting.GRAY).append(Component.literal(String.valueOf(this.round)).withStyle(ChatFormatting.WHITE)));
-            b.add(Component.literal("Time ").withStyle(ChatFormatting.GRAY).append(Component.literal(secondsLeft + "s").withStyle(ChatFormatting.WHITE)));
+            ChatFormatting timeColor = this.phase == Phase.ROUND && secondsLeft <= 5 ? ChatFormatting.RED : ChatFormatting.WHITE;
+            b.add(Component.literal("Time ").withStyle(ChatFormatting.GRAY).append(Component.literal(secondsLeft + "s").withStyle(timeColor)));
             b.add(CommonComponents.EMPTY);
             b.add(this.scoreLine(Side.A));
             b.add(this.scoreLine(Side.B));
-            b.add(Component.literal("First to " + this.config.winsNeeded()).withStyle(ChatFormatting.DARK_GRAY));
+            Component matchPoint = this.matchPointText();
+            b.add(matchPoint != null && this.phase != Phase.MATCH_END ? matchPoint
+                    : Component.literal("First to " + this.config.winsNeeded()).withStyle(ChatFormatting.DARK_GRAY));
             b.add(CommonComponents.EMPTY);
             b.add(Component.literal("Ghosts ").withStyle(ChatFormatting.GRAY).append(Component.literal(String.valueOf(ghostsAlive)).withStyle(ChatFormatting.AQUA)));
         });

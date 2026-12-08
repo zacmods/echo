@@ -27,7 +27,7 @@ All numbers can be changed in `data/echo/plasmid/game/echo.json`.
 
 ## Maps
 
-Without a `map` field in the config, Echo builds a 41 × 41 test arena in code. To use your own map, build it with Nucleoid Creator Tools, mark the regions `spawn_a`, `spawn_b`, `core` and `bounds`, export the template to `data/echo/map_template/<name>.nbt`, and add `"map": "echo:<name>"` to the config.
+Without a `map` field in the config, Echo builds a 41 × 41 test arena in code. To use your own map, build it with Nucleoid Creator Tools, mark the regions `spawn_a`, `spawn_b`, `core` and `bounds` (plus an optional `spectator` spot for viewers), export the template to `data/echo/map_template/<name>.nbt`, and add `"map": "echo:<name>"` to the config.
 
 ## Building
 
