@@ -392,7 +392,7 @@ public final class EchoActive {
         Component score = Component.literal(this.wins.get(Side.A) + " - " + this.wins.get(Side.B)).withStyle(ChatFormatting.GRAY);
         this.gameSpace.getPlayers().showTitle(title, score, 10, 80, 20);
         this.gameSpace.getPlayers().sendMessage(title);
-        this.gameSpace.getPlayers().playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE);
+        this.gameSpace.getPlayers().playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value());
         this.updateSidebar();
     }
 
