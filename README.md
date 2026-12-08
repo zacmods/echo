@@ -6,7 +6,7 @@ Echo is a server-side Fabric mod built on [Plasmid](https://github.com/NucleoidM
 
 ## Requirements (server)
 
-- Minecraft 26.3, Fabric Loader 0.19+
+- Minecraft 26.4, Fabric Loader 0.19+
 - Fabric API
 - Plasmid 0.7.x for 26.3
 
