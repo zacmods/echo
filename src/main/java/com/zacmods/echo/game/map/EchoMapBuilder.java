@@ -20,7 +20,7 @@ import java.io.IOException;
  * generates the built-in test arena so the game is playable with no map made yet.
  *
  * Template maps need four regions (mark them with Nucleoid Creator Tools):
- * spawn_a, spawn_b, core, bounds.
+ * spawn_a, spawn_b, core, bounds. An optional spectator region sets where viewers watch from.
  */
 public final class EchoMapBuilder {
     private EchoMapBuilder() {
@@ -50,7 +50,8 @@ public final class EchoMapBuilder {
         if (spawnA == null || spawnB == null || core == null || bounds == null) {
             throw new GameOpenException(Component.literal("Echo map " + id + " needs regions spawn_a, spawn_b, core and bounds"));
         }
-        return new EchoMap(template, spawnA, spawnB, core, bounds);
+        BlockBounds spectator = metadata.getFirstRegionBounds("spectator");
+        return new EchoMap(template, spawnA, spawnB, core, bounds, spectator);
     }
 
     /**
@@ -116,14 +117,16 @@ public final class EchoMapBuilder {
         BlockBounds spawnB = BlockBounds.ofBlock(new BlockPos(0, floor + 1, 17));
         BlockBounds core = BlockBounds.of(-1, floor + 1, -1, 1, floor + 3, 1);
         BlockBounds bounds = BlockBounds.of(-r, floor - 4, -r, r, floor + 30, r);
+        BlockBounds spectator = BlockBounds.ofBlock(new BlockPos(0, floor + 12, 0));
 
         var metadata = t.getMetadata();
         metadata.addRegion("spawn_a", spawnA);
         metadata.addRegion("spawn_b", spawnB);
         metadata.addRegion("core", core);
         metadata.addRegion("bounds", bounds);
+        metadata.addRegion("spectator", spectator);
 
-        return new EchoMap(t, spawnA, spawnB, core, bounds);
+        return new EchoMap(t, spawnA, spawnB, core, bounds, spectator);
     }
 
     private static void fill(MapTemplate t, int x0, int y0, int z0, int x1, int y1, int z1, BlockState state) {

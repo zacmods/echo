@@ -2,8 +2,10 @@ package com.zacmods.echo.ghost;
 
 import com.zacmods.echo.game.Side;
 import com.zacmods.echo.mixin.MannequinAccessor;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -32,6 +34,7 @@ public final class Ghost {
     private boolean finished;
     private int lastSwingTick = -100;
     private Frame.HeldItem shownItem = null;
+    private float lastHealth = -1.0F;
 
     public Ghost(RoundRecording recording) {
         this.recording = recording;
@@ -62,8 +65,7 @@ public final class Ghost {
         accessor.echo$setDescription(Component.literal("Round " + this.recording.round()));
         accessor.echo$setHideDescription(true);
 
-        mannequin.setCustomName(Component.literal(this.recording.playerName() + " · R" + this.recording.round())
-                .withStyle(this.side().color()));
+        mannequin.setCustomName(this.nameTag(-1.0F));
         mannequin.setCustomNameVisible(true);
         mannequin.setNoGravity(true);
         mannequin.setSilent(true);
@@ -76,6 +78,32 @@ public final class Ghost {
         this.entity = mannequin;
         this.applyFrame(this.recording.frames().getFirst());
         level.addFreshEntity(mannequin);
+        this.lastHealth = mannequin.getHealth();
+
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, mannequin.getX(), mannequin.getY() + 1.0, mannequin.getZ(), 24, 0.3, 0.6, 0.3, 0.05);
+    }
+
+    /** "Steve · R2" in the side's color, plus remaining health once the ghost has been hit. */
+    private Component nameTag(float health) {
+        MutableComponent name = Component.literal(this.recording.playerName() + " · R" + this.recording.round())
+                .withStyle(this.side().color());
+        if (health >= 0.0F) {
+            name.append(Component.literal("  ❤ " + (int) Math.ceil(health)).withStyle(ChatFormatting.RED));
+        }
+        return name;
+    }
+
+    /** Plays hit feedback when the ghost lost health since the last tick (ghosts are silent, so vanilla plays none). */
+    private void checkHit() {
+        Mannequin e = this.entity;
+        float health = e.getHealth();
+        if (this.lastHealth >= 0.0F && health < this.lastHealth && health > 0.0F && e.level() instanceof ServerLevel level) {
+            level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, e.getX(), e.getY() + 1.2, e.getZ(), 6, 0.25, 0.4, 0.25, 0.1);
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, e.getX(), e.getY() + 1.0, e.getZ(), 4, 0.2, 0.5, 0.2, 0.01);
+            level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.VEX_HURT, SoundSource.PLAYERS, 1.0F, 0.8F);
+            e.setCustomName(this.nameTag(health));
+        }
+        this.lastHealth = health;
     }
 
     /** Replays tick {@code t} of the recording. */
@@ -88,6 +116,7 @@ public final class Ghost {
             return;
         }
 
+        this.checkHit();
         this.applyFrame(this.recording.frames().get(t));
 
         for (GhostEvent event : this.recording.eventsAt(t)) {
