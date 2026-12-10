@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import xyz.nucleoid.map_templates.BlockBounds;
 import xyz.nucleoid.map_templates.MapTemplate;
@@ -17,7 +18,7 @@ import java.io.IOException;
 
 /**
  * Loads a map template from resources when the config names one, otherwise
- * generates one of the built-in arenas (Courtyard or Skybridge).
+ * generates one of the built-in arenas: Courtyard, Skybridge, Ziggurat, Sinkhole or Hedgerow.
  *
  * Template maps need four regions (mark them with Nucleoid Creator Tools):
  * spawn_a, spawn_b, core, bounds. An optional spectator region sets where viewers watch from.
@@ -33,6 +34,9 @@ public final class EchoMapBuilder {
         return switch (config.arena()) {
             case "courtyard" -> buildDefault();
             case "skybridge" -> buildSkybridge();
+            case "ziggurat" -> buildZiggurat();
+            case "sinkhole" -> buildSinkhole();
+            case "hedgerow" -> buildHedgerow();
             default -> throw new GameOpenException(Component.literal("Unknown Echo arena: " + config.arena()));
         };
     }
@@ -185,6 +189,142 @@ public final class EchoMapBuilder {
         // Falling more than 4 blocks below the islands leaves the bounds, which counts as a death
         BlockBounds bounds = BlockBounds.of(-20, f - 4, -20, 20, f + 30, 20);
         BlockBounds spectator = BlockBounds.ofBlock(new BlockPos(0, f + 12, 0));
+
+        var metadata = t.getMetadata();
+        metadata.addRegion("spawn_a", spawnA);
+        metadata.addRegion("spawn_b", spawnB);
+        metadata.addRegion("core", core);
+        metadata.addRegion("bounds", bounds);
+        metadata.addRegion("spectator", spectator);
+
+        return new EchoMap(t, spawnA, spawnB, core, bounds, spectator);
+    }
+
+    /**
+     * Ziggurat: the Core sits on top of a stepped pyramid in the middle. Holding it means
+     * standing on the highest, most exposed spot in the arena. Pillars and low walls around
+     * the base give cover for anyone shooting up at it.
+     */
+    public static EchoMap buildZiggurat() {
+        MapTemplate t = MapTemplate.createEmpty();
+        final int f = 64;
+
+        BlockState cover = Blocks.SMOOTH_RED_SANDSTONE.defaultBlockState();
+        walledFloor(t, f, Blocks.SMOOTH_SANDSTONE.defaultBlockState(), Blocks.SANDSTONE.defaultBlockState());
+
+        // Three 1-high tiers, each 2 blocks narrower: every step can be walked up
+        fill(t, -7, f + 1, -7, 7, f + 1, 7, Blocks.CUT_SANDSTONE.defaultBlockState());
+        fill(t, -5, f + 2, -5, 5, f + 2, 5, Blocks.CUT_SANDSTONE.defaultBlockState());
+        fill(t, -3, f + 3, -3, 3, f + 3, 3, Blocks.CHISELED_SANDSTONE.defaultBlockState());
+        fill(t, -1, f + 3, -1, 1, f + 3, 1, Blocks.SEA_LANTERN.defaultBlockState());
+
+        mirrorXZ(t, 10, f + 1, -10, 10, f + 3, -10, cover);          // pillars at the pyramid's corners
+        mirrorZ(t, -2, f + 1, -11, 2, f + 1, -11, cover);             // low wall in front of each spawn (jump or crouch)
+        mirrorX(t, 12, f + 1, -2, 12, f + 2, 2, cover);               // walls on the left and right
+
+        return finish(t, f, f + 4);
+    }
+
+    /**
+     * Sinkhole: the Core sits at the bottom of a pit 3 blocks deep, reached by four stairways.
+     * Holding it means fighting from below while the other side shoots down from the rim,
+     * where low walls give crouching cover.
+     */
+    public static EchoMap buildSinkhole() {
+        MapTemplate t = MapTemplate.createEmpty();
+        final int f = 64;
+
+        BlockState ground = Blocks.STONE.defaultBlockState();
+        BlockState cover = Blocks.MOSSY_COBBLESTONE.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+
+        fill(t, -20, f - 3, -20, 20, f - 1, 20, ground);
+        walledFloor(t, f, Blocks.COARSE_DIRT.defaultBlockState(), Blocks.COBBLESTONE.defaultBlockState());
+
+        // The pit: 13 x 13, floor 3 below the rim
+        fill(t, -6, f - 2, -6, 6, f, 6, air);
+        fill(t, -6, f - 3, -6, 6, f - 3, 6, Blocks.TUFF.defaultBlockState());
+        fill(t, -1, f - 3, -1, 1, f - 3, 1, Blocks.SEA_LANTERN.defaultBlockState());
+
+        // Four 3-wide stairways down, one step per block
+        mirrorZ(t, -1, f - 2, -6, 1, f - 1, -6, ground);
+        mirrorZ(t, -1, f - 2, -5, 1, f - 2, -5, ground);
+        mirrorX(t, 6, f - 2, -1, 6, f - 1, 1, ground);
+        mirrorX(t, 5, f - 2, -1, 5, f - 2, 1, ground);
+
+        // Low walls on the rim, open at each stairway
+        mirrorXZ(t, 3, f + 1, -7, 6, f + 1, -7, cover);
+        mirrorXZ(t, 7, f + 1, -6, 7, f + 1, -3, cover);
+
+        mirrorZ(t, -3, f + 1, -12, 3, f + 2, -12, cover);             // wall between each spawn and the pit
+        mirrorXZ(t, 12, f + 1, -12, 12, f + 3, -12, cover);           // corner pillars
+
+        return finish(t, f, f - 2);
+    }
+
+    /**
+     * Hedgerow: a hedge maze with no high ground. Hedges are too tall to see or shoot over,
+     * so fights happen at corners and gaps, which is where pre-aimed ghost swings shine.
+     * Four gaps lead into the open square around the Core.
+     */
+    public static EchoMap buildHedgerow() {
+        MapTemplate t = MapTemplate.createEmpty();
+        final int f = 64;
+
+        BlockState hedge = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+        walledFloor(t, f, Blocks.GRASS_BLOCK.defaultBlockState(), hedge);
+
+        // Hedges are 3 high. Each is drawn in one quarter and mirrored into the other three.
+        int[][] hedges = {
+                {2, -5, 5, -5}, {5, -5, 5, -2},          // square around the Core, a gap in the middle of each side
+                {0, -12, 3, -12},                        // in front of each spawn
+                {3, -9, 6, -9},
+                {8, -12, 8, -5},
+                {5, -16, 8, -16},
+                {11, -16, 11, -9},
+                {14, -13, 17, -13},
+                {11, -6, 16, -6},
+                {8, -2, 13, -2},
+                {16, -3, 16, 0},
+        };
+        for (int[] h : hedges) {
+            mirrorXZ(t, h[0], f + 1, h[1], h[2], f + 3, h[3], hedge);
+        }
+        fill(t, -1, f, -1, 1, f, 1, Blocks.SEA_LANTERN.defaultBlockState());
+
+        return finish(t, f, f + 1);
+    }
+
+    /** A 41 x 41 floor with a 4-high wall around it and invisible barriers above the wall. */
+    private static void walledFloor(MapTemplate t, int f, BlockState floor, BlockState wall) {
+        final int r = 20;
+        BlockState barrier = Blocks.BARRIER.defaultBlockState();
+        fill(t, -r, f, -r, r, f, r, floor);
+        for (int i = -r; i <= r; i++) {
+            fill(t, i, f + 1, -r, i, f + 4, -r, wall);
+            fill(t, i, f + 1, r, i, f + 4, r, wall);
+            fill(t, -r, f + 1, i, -r, f + 4, i, wall);
+            fill(t, r, f + 1, i, r, f + 4, i, wall);
+            fill(t, i, f + 5, -r, i, f + 10, -r, barrier);
+            fill(t, i, f + 5, r, i, f + 10, r, barrier);
+            fill(t, -r, f + 5, i, -r, f + 10, i, barrier);
+            fill(t, r, f + 5, i, r, f + 10, i, barrier);
+        }
+    }
+
+    /**
+     * Places the spawn pads (recolored each match) and the standard regions: spawns at z = -17
+     * and z = 17 on floor f, and a 3 x 3 Core whose lowest standing level is coreY.
+     */
+    private static EchoMap finish(MapTemplate t, int f, int coreY) {
+        fill(t, -1, f, -18, 1, f, -16, Blocks.CONCRETE.blue().defaultBlockState());
+        fill(t, -1, f, 16, 1, f, 18, Blocks.CONCRETE.red().defaultBlockState());
+
+        BlockBounds spawnA = BlockBounds.ofBlock(new BlockPos(0, f + 1, -17));
+        BlockBounds spawnB = BlockBounds.ofBlock(new BlockPos(0, f + 1, 17));
+        BlockBounds core = BlockBounds.of(-1, coreY, -1, 1, coreY + 2, 1);
+        BlockBounds bounds = BlockBounds.of(-20, f - 4, -20, 20, f + 30, 20);
+        BlockBounds spectator = BlockBounds.ofBlock(new BlockPos(0, Math.max(f + 12, coreY + 8), 0));
 
         var metadata = t.getMetadata();
         metadata.addRegion("spawn_a", spawnA);

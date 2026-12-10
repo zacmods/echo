@@ -6,6 +6,7 @@ import com.zacmods.echo.ghost.GhostCombat;
 import com.zacmods.echo.ghost.Recorder;
 import com.zacmods.echo.ghost.RoundRecording;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -77,6 +78,8 @@ public final class EchoActive {
     private final ServerLevel level;
     private final EchoMap map;
     private final Map<UUID, SwordTier> swords;
+    /** This match's colors, picked once so they stay the same for every round. */
+    private final Map<Side, TeamColor> colors = new java.util.EnumMap<>(Side.class);
     private SidebarWidget sidebar;
 
     private final EnumMap<Side, UUID> players = new EnumMap<>(Side.class);
@@ -98,6 +101,9 @@ public final class EchoActive {
     private EchoActive(EchoConfig config, GameSpace gameSpace, ServerLevel level, EchoMap map, Map<UUID, SwordTier> swords) {
         this.config = config;
         this.swords = swords;
+        TeamColor[] pair = TeamColor.pickPair(level.getRandom());
+        this.colors.put(Side.A, pair[0]);
+        this.colors.put(Side.B, pair[1]);
         this.gameSpace = gameSpace;
         this.level = level;
         this.map = map;
@@ -152,6 +158,7 @@ public final class EchoActive {
     // ---------------------------------------------------------------- lifecycle
 
     private void onEnable() {
+        this.paintSpawnPads();
         Side next = Side.A;
         for (ServerPlayer player : this.gameSpace.getPlayers().participants()) {
             if (next == null) {
@@ -160,9 +167,9 @@ public final class EchoActive {
             }
             this.players.put(next, player.getUUID());
             this.sideById.put(player.getUUID(), next);
-            player.sendSystemMessage(Component.literal("You are ").append(next.label())
+            player.sendSystemMessage(Component.literal("You are ").append(this.label(next))
                     .append(Component.literal(". First to " + this.config.winsNeeded() + " round wins takes the match.")));
-            this.gameSpace.getPlayers().sendMessage(next.label().append(Component.literal(": " + player.getName().getString() + " with a ")
+            this.gameSpace.getPlayers().sendMessage(this.label(next).append(Component.literal(": " + player.getName().getString() + " with a ")
                     .withStyle(ChatFormatting.GRAY))
                     .append(Component.literal(this.swordOf(player).displayName() + " sword").withStyle(ChatFormatting.GOLD)));
             next = next == Side.A ? Side.B : null;
@@ -217,7 +224,7 @@ public final class EchoActive {
         this.clearArrows();
         this.removeGhosts();
         for (RoundRecording recording : this.recordings) {
-            Ghost ghost = new Ghost(recording);
+            Ghost ghost = new Ghost(recording, this.color(recording.side()));
             ghost.spawn(this.level, this.config.ghostHealth());
             if (ghost.entity() != null) {
                 this.ghosts.add(ghost);
@@ -311,7 +318,7 @@ public final class EchoActive {
 
         Side captured = this.tickCore(t);
         if (captured != null) {
-            this.endRound(captured, captured.label().getString() + " captured the Core");
+            this.endRound(captured, this.label(captured).getString() + " captured the Core");
             return;
         }
 
@@ -325,7 +332,7 @@ public final class EchoActive {
             int a = this.capture.get(Side.A);
             int b = this.capture.get(Side.B);
             Side leader = a > b ? Side.A : b > a ? Side.B : null;
-            this.endRound(leader, leader == null ? "Time ran out, tied on the Core" : "Time ran out, " + leader.label().getString() + " was holding the Core");
+            this.endRound(leader, leader == null ? "Time ran out, tied on the Core" : "Time ran out, " + this.label(leader).getString() + " was holding the Core");
         }
     }
 
@@ -384,9 +391,9 @@ public final class EchoActive {
 
     private Component coreStatus(boolean a, boolean b) {
         MutableComponent text = Component.literal("Core  ");
-        text.append(Side.A.label().append(String.format(" %.1fs", this.capture.get(Side.A) / 20.0F)));
+        text.append(this.label(Side.A).append(String.format(" %.1fs", this.capture.get(Side.A) / 20.0F)));
         text.append(Component.literal("  |  ").withStyle(ChatFormatting.DARK_GRAY));
-        text.append(Side.B.label().append(String.format(" %.1fs", this.capture.get(Side.B) / 20.0F)));
+        text.append(this.label(Side.B).append(String.format(" %.1fs", this.capture.get(Side.B) / 20.0F)));
         if (a && b) {
             text.append(Component.literal("  contested").withStyle(ChatFormatting.YELLOW));
         }
@@ -405,7 +412,7 @@ public final class EchoActive {
         Component title;
         if (winner != null) {
             int total = this.wins.merge(winner, 1, Integer::sum);
-            title = winner.label().append(Component.literal(" wins round " + this.round));
+            title = this.label(winner).append(Component.literal(" wins round " + this.round));
             if (total >= this.config.winsNeeded()) {
                 this.matchWinner = winner;
             }
@@ -445,8 +452,8 @@ public final class EchoActive {
             return;
         }
         ServerPlayer player = this.player(winner);
-        String name = player != null ? player.getName().getString() : winner.label().getString();
-        Component title = Component.literal(name + " wins Echo!").withStyle(winner.color(), ChatFormatting.BOLD);
+        String name = player != null ? player.getName().getString() : this.label(winner).getString();
+        Component title = Component.literal(name + " wins Echo!").withStyle(this.color(winner), ChatFormatting.BOLD);
         Component score = Component.literal(this.wins.get(Side.A) + " - " + this.wins.get(Side.B)).withStyle(ChatFormatting.GRAY);
         this.gameSpace.getPlayers().showTitle(title, score, 10, 80, 20);
         this.gameSpace.getPlayers().sendMessage(title);
@@ -487,7 +494,7 @@ public final class EchoActive {
         }
         ghost.kill();
         this.gameSpace.getPlayers().sendMessage(Component.literal("✖ ").withStyle(ChatFormatting.DARK_GRAY)
-                .append(ghost.side().label()).append(Component.literal(" ghost from round " + ghost.round() + " destroyed").withStyle(ChatFormatting.GRAY)));
+                .append(this.label(ghost.side())).append(Component.literal(" ghost from round " + ghost.round() + " destroyed").withStyle(ChatFormatting.GRAY)));
         return EventResult.DENY;
     }
 
@@ -534,6 +541,26 @@ public final class EchoActive {
 
     // ---------------------------------------------------------------- helpers
 
+    private MutableComponent label(Side side) {
+        return this.colors.get(side).label();
+    }
+
+    private ChatFormatting color(Side side) {
+        return this.colors.get(side).chatColor();
+    }
+
+    /** Recolors the concrete under each side's spawn spots to this match's colors. */
+    private void paintSpawnPads() {
+        for (Side side : Side.values()) {
+            var concrete = this.colors.get(side).concrete();
+            for (BlockPos pos : this.map.spawnFloor(side)) {
+                if (TeamColor.isConcrete(this.level.getBlockState(pos))) {
+                    this.level.setBlockAndUpdate(pos, concrete);
+                }
+            }
+        }
+    }
+
     private static PlayerIterable only(ServerPlayer player) {
         return () -> List.of(player).iterator();
     }
@@ -561,7 +588,7 @@ public final class EchoActive {
         }
         MutableComponent text = Component.literal("Match point: ").withStyle(ChatFormatting.GOLD);
         return a && b ? text.append(Component.literal("both").withStyle(ChatFormatting.YELLOW))
-                : text.append((a ? Side.A : Side.B).label());
+                : text.append(this.label(a ? Side.A : Side.B));
     }
 
     private @Nullable Side sideOf(Entity entity) {
@@ -663,7 +690,7 @@ public final class EchoActive {
     private Component scoreLine(Side side) {
         ServerPlayer player = this.player(side);
         String name = player != null ? player.getName().getString() : "—";
-        return side.label().append(Component.literal(" " + name + ": ").withStyle(ChatFormatting.GRAY))
+        return this.label(side).append(Component.literal(" " + name + ": ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(String.valueOf(this.wins.get(side))).withStyle(ChatFormatting.WHITE));
     }
 }

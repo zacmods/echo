@@ -48,6 +48,13 @@ public record EchoMap(MapTemplate template, BlockBounds spawnA, BlockBounds spaw
         return slots.get(Math.floorMod(round - 1, slots.size()));
     }
 
+    /** The floor blocks under every spawn spot of a side, where its colored pad is. */
+    public List<BlockPos> spawnFloor(Side side) {
+        return this.spawnSlots(side).stream()
+                .map(slot -> BlockPos.containing(slot.x, slot.y - 1.0, slot.z))
+                .toList();
+    }
+
     /**
      * Free block columns a side can spawn in, nearest the region's center first.
      * A one-block spawn region uses the 3 x 3 square around it; a larger region uses its own columns.

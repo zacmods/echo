@@ -15,7 +15,7 @@ Echo is a server-side Fabric mod built on [Plasmid](https://github.com/NucleoidM
 1. Put Echo, Fabric API, Plasmid and Polymer in the server's `mods` folder (Plasmid already requires Polymer). Players join with a vanilla client.
 2. Start a match in any of these ways:
    - **Echo Arcade block:** craft it (iron ingots on top; glass pane, compass, glass pane in the middle; planks, iron sword, planks on the bottom), place it anywhere and right-click it to open the Echo menu. Pick your sword on the bottom row (no time limit, and it's remembered for later matches), then click an arena on the top row. An arena where someone is waiting glows and names them; clicking it puts you in their match. Otherwise a new match opens. No commands or permissions needed. Players see it as a lodestone with an "ECHO" label above it.
-   - **Plasmid portal:** Echo ships the portals `echo:echo`, `echo:skybridge` and `echo:menu` (choose an arena). An admin runs `/game portal connect echo:menu <pos>` once, aimed at a sign (or at an entity with `<entity>`), and from then on right-clicking it works like the Arcade.
+   - **Plasmid portal:** Echo ships a portal for each arena, plus `echo:menu` to choose one. An admin runs `/game portal connect echo:menu <pos>` once, aimed at a sign (or at an entity with `<entity>`), and from then on right-clicking it works like the Arcade.
    - **Command:** `/game open echo:echo` (or `echo:skybridge`), then a second player joins with `/game join`.
 3. The match starts when two players are in.
 
@@ -23,6 +23,7 @@ Echo is a server-side Fabric mod built on [Plasmid](https://github.com/NucleoidM
 
 - Best of 7: first to 4 round wins.
 - A round ends when a player dies, a side holds the Core alone for 5 seconds in a row (ghosts count), or 2 minutes pass. Stepping off the Core resets your side's capture; while both sides are on it, capture pauses. On a timeout, the side with more capture progress at that moment wins the round.
+- Each match gives the two sides random, clearly different colors. Your spawn pad, your name in titles and on the sidebar, and your ghosts' nametags all use your color for the whole match.
 - Each finished round becomes a ghost for both players from the next round on. Ghosts have 10 health (5 hearts).
 - Each round you start on a different spot of your spawn pad, so you never start inside one of your own ghosts.
 - Kit each round: iron armor with Protection II (no glint, so you look like your ghosts), a sword, a bow and a stack of 64 arrows. No healing.
@@ -32,14 +33,17 @@ All numbers can be changed in `data/echo/plasmid/game/echo.json`.
 
 ## Maps
 
-Echo comes with two arenas, built in code. Each has its own game config:
+Echo comes with five arenas, built in code. Each has its own game config:
 
 | Arena | Game config | Layout |
 | --- | --- | --- |
 | Courtyard | `echo:echo` | Open floor with cover walls and doorways, pillars around the Core, raised side ledges |
 | Skybridge | `echo:skybridge` | Islands over the void joined by bridges. A risky 1-wide bridge runs straight from each spawn to the Core; the long way round passes corner platforms and two shared side islands with bow ledges. Falling off counts as a death. |
+| Ziggurat | `echo:ziggurat` | The Core sits on top of a stepped pyramid: the highest, most exposed spot in the arena. Pillars and low walls around the base. |
+| Sinkhole | `echo:sinkhole` | The Core sits at the bottom of a pit 3 blocks deep with four stairways down. Low walls on the rim give archers cover. |
+| Hedgerow | `echo:hedgerow` | A hedge maze with no high ground. Hedges block sight and arrows, so fights happen at corners and gaps. |
 
-The Echo Arcade menu lists every arena. Portals: `echo:echo` and `echo:skybridge` open one arena each, and `echo:menu` shows a menu to choose between them. A config picks its built-in arena with `"arena": "courtyard"` or `"arena": "skybridge"`.
+The Echo Arcade menu lists every arena. Portals: `echo:echo`, `echo:skybridge`, `echo:ziggurat`, `echo:sinkhole` and `echo:hedgerow` open one arena each, and `echo:menu` shows a menu to choose between them. A config picks its built-in arena with `"arena"`: `courtyard`, `skybridge`, `ziggurat`, `sinkhole` or `hedgerow`.
 
 To use your own map, build it with Nucleoid Creator Tools and mark the regions `spawn_a`, `spawn_b`, `core` and `bounds`, plus an optional `spectator` spot for viewers. A spawn region can be a single block, which uses the 3 × 3 square around it, or a larger area whose free columns become per-round start spots. Export the template to `data/echo/map_template/<name>.nbt`, and add `"map": "echo:<name>"` to the config.
 
