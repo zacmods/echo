@@ -57,6 +57,7 @@ final class ArcadeMenu {
             case 2 -> new int[]{2, 6};
             case 3 -> new int[]{2, 4, 6};
             case 4 -> new int[]{1, 3, 5, 7};
+            case 5 -> new int[]{0, 2, 4, 6, 8};
             default -> {
                 int[] slots = new int[Math.min(count, 9)];
                 for (int i = 0; i < slots.length; i++) {

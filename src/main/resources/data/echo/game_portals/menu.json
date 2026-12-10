@@ -3,7 +3,25 @@
   "name": "Echo",
   "icon": "minecraft:recovery_compass",
   "entries": [
-    { "type": "plasmid:portal", "portal": "echo:echo" },
-    { "type": "plasmid:portal", "portal": "echo:skybridge" }
+    {
+      "type": "plasmid:portal",
+      "portal": "echo:echo"
+    },
+    {
+      "type": "plasmid:portal",
+      "portal": "echo:skybridge"
+    },
+    {
+      "type": "plasmid:portal",
+      "portal": "echo:ziggurat"
+    },
+    {
+      "type": "plasmid:portal",
+      "portal": "echo:sinkhole"
+    },
+    {
+      "type": "plasmid:portal",
+      "portal": "echo:hedgerow"
+    }
   ]
 }

@@ -31,6 +31,8 @@ public final class Ghost {
     private static final float SWORD_RECHARGE_TICKS = 12.5F;
 
     private final RoundRecording recording;
+    /** The side's color for this match, used for the nametag. */
+    private final ChatFormatting color;
     private @Nullable Mannequin entity;
     private boolean dead;
     private boolean finished;
@@ -38,8 +40,9 @@ public final class Ghost {
     private Frame.HeldItem shownItem = null;
     private float lastHealth = -1.0F;
 
-    public Ghost(RoundRecording recording) {
+    public Ghost(RoundRecording recording, ChatFormatting color) {
         this.recording = recording;
+        this.color = color;
     }
 
     public Side side() {
@@ -97,7 +100,7 @@ public final class Ghost {
     /** "Steve · R2" in the side's color, plus remaining health once the ghost has been hit. */
     private Component nameTag(float health) {
         MutableComponent name = Component.literal(this.recording.playerName() + " · R" + this.recording.round())
-                .withStyle(this.side().color());
+                .withStyle(this.color);
         if (health >= 0.0F) {
             name.append(Component.literal("  ❤ " + (int) Math.ceil(health)).withStyle(ChatFormatting.RED));
         }
