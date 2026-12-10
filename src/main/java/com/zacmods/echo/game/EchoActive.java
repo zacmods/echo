@@ -207,7 +207,7 @@ public final class EchoActive {
         this.removeGhosts();
         for (RoundRecording recording : this.recordings) {
             Ghost ghost = new Ghost(recording);
-            ghost.spawn(this.level);
+            ghost.spawn(this.level, this.config.ghostHealth());
             if (ghost.entity() != null) {
                 this.ghosts.add(ghost);
                 this.ghostByEntity.put(ghost.entity().getUUID(), ghost);
@@ -245,7 +245,7 @@ public final class EchoActive {
             if (player == null) {
                 continue;
             }
-            Vec3 spawn = this.map.spawnPos(side);
+            Vec3 spawn = this.map.spawnPos(side, this.round);
             double dx = player.getX() - spawn.x;
             double dz = player.getZ() - spawn.z;
             if (dx * dx + dz * dz > 0.0625) {
@@ -314,7 +314,7 @@ public final class EchoActive {
             int a = this.capture.get(Side.A);
             int b = this.capture.get(Side.B);
             Side leader = a > b ? Side.A : b > a ? Side.B : null;
-            this.endRound(leader, leader == null ? "Time ran out, tied on the Core" : "Time ran out, " + leader.label().getString() + " held the Core longer");
+            this.endRound(leader, leader == null ? "Time ran out, tied on the Core" : "Time ran out, " + leader.label().getString() + " was holding the Core");
         }
     }
 
@@ -334,6 +334,15 @@ public final class EchoActive {
             if (ghost.isActive() && core.intersects(ghost.entity().getBoundingBox())) {
                 if (ghost.side() == Side.A) a = true; else b = true;
             }
+        }
+
+        // A side's capture resets as soon as nobody from that side is on the Core.
+        // While both sides are on it, progress pauses.
+        if (!a) {
+            this.capture.put(Side.A, 0);
+        }
+        if (!b) {
+            this.capture.put(Side.B, 0);
         }
 
         if (a != b) {
@@ -558,7 +567,7 @@ public final class EchoActive {
     }
 
     private void resetPlayer(ServerPlayer player, Side side) {
-        Vec3 spawn = this.map.spawnPos(side);
+        Vec3 spawn = this.map.spawnPos(side, this.round);
         player.setGameMode(GameType.ADVENTURE);
         player.teleportTo(this.level, spawn.x, spawn.y, spawn.z, Set.of(), this.map.spawnYaw(side), 0.0F, true);
         player.setDeltaMovement(Vec3.ZERO);
@@ -609,7 +618,8 @@ public final class EchoActive {
             b.add(CommonComponents.EMPTY);
             b.add(Component.literal("Round ").withStyle(ChatFormatting.GRAY).append(Component.literal(String.valueOf(this.round)).withStyle(ChatFormatting.WHITE)));
             ChatFormatting timeColor = this.phase == Phase.ROUND && secondsLeft <= 5 ? ChatFormatting.RED : ChatFormatting.WHITE;
-            b.add(Component.literal("Time ").withStyle(ChatFormatting.GRAY).append(Component.literal(secondsLeft + "s").withStyle(timeColor)));
+            String time = String.format("%d:%02d", secondsLeft / 60, secondsLeft % 60);
+            b.add(Component.literal("Time ").withStyle(ChatFormatting.GRAY).append(Component.literal(time).withStyle(timeColor)));
             b.add(CommonComponents.EMPTY);
             b.add(this.scoreLine(Side.A));
             b.add(this.scoreLine(Side.B));
