@@ -13,6 +13,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -57,8 +58,13 @@ public final class Ghost {
         return this.entity != null && !this.dead && !this.finished && !this.entity.isRemoved();
     }
 
-    public void spawn(ServerLevel level) {
+    public void spawn(ServerLevel level, float health) {
         Mannequin mannequin = new Mannequin(EntityTypes.MANNEQUIN, level);
+        var maxHealth = mannequin.getAttribute(Attributes.MAX_HEALTH);
+        if (maxHealth != null) {
+            maxHealth.setBaseValue(health);
+        }
+        mannequin.setHealth(health);
         MannequinAccessor accessor = (MannequinAccessor) mannequin;
         accessor.echo$setProfile(ResolvableProfile.createResolved(this.recording.profile()));
         accessor.echo$setImmovable(true);

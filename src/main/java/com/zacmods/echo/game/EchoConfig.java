@@ -21,16 +21,18 @@ public record EchoConfig(
         int captureSeconds,
         int winsNeeded,
         int countdownSeconds,
-        int arrows
+        int arrows,
+        float ghostHealth
 ) {
     public static final MapCodec<EchoConfig> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             WaitingLobbyConfig.CODEC.fieldOf("players").forGetter(EchoConfig::players),
             Identifier.CODEC.optionalFieldOf("map").forGetter(EchoConfig::map),
-            Codec.INT.optionalFieldOf("round_seconds", 40).forGetter(EchoConfig::roundSeconds),
+            Codec.INT.optionalFieldOf("round_seconds", 120).forGetter(EchoConfig::roundSeconds),
             Codec.INT.optionalFieldOf("capture_seconds", 5).forGetter(EchoConfig::captureSeconds),
             Codec.INT.optionalFieldOf("wins_needed", 4).forGetter(EchoConfig::winsNeeded),
             Codec.INT.optionalFieldOf("countdown_seconds", 3).forGetter(EchoConfig::countdownSeconds),
-            Codec.INT.optionalFieldOf("arrows", 12).forGetter(EchoConfig::arrows)
+            Codec.INT.optionalFieldOf("arrows", 12).forGetter(EchoConfig::arrows),
+            Codec.FLOAT.optionalFieldOf("ghost_health", 10.0F).forGetter(EchoConfig::ghostHealth)
     ).apply(instance, EchoConfig::new));
 
     public int roundTicks() {

@@ -8,9 +8,10 @@
     "max": 2,
     "threshold": 2
   },
-  "round_seconds": 40,
+  "round_seconds": 120,
   "capture_seconds": 5,
   "wins_needed": 4,
   "countdown_seconds": 3,
-  "arrows": 12
+  "arrows": 12,
+  "ghost_health": 10
 }

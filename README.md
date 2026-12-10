@@ -19,15 +19,16 @@ Echo is a server-side Fabric mod built on [Plasmid](https://github.com/NucleoidM
 ## Rules
 
 - Best of 7: first to 4 round wins.
-- A round ends when a player dies, a side holds the Core alone for 5 seconds (ghosts count), or 40 seconds pass. On a timeout, the side with more Core time wins the round.
-- Each finished round becomes a ghost for both players from the next round on.
+- A round ends when a player dies, a side holds the Core alone for 5 seconds in a row (ghosts count), or 2 minutes pass. Stepping off the Core resets your side's capture; while both sides are on it, capture pauses. On a timeout, the side with more capture progress at that moment wins the round.
+- Each finished round becomes a ghost for both players from the next round on. Ghosts have 10 health (5 hearts).
+- Each round you start on a different spot of your spawn pad, so you never start inside one of your own ghosts.
 - Kit each round: iron armor, iron sword, bow, 12 arrows. No healing.
 
 All numbers can be changed in `data/echo/plasmid/game/echo.json`.
 
 ## Maps
 
-Without a `map` field in the config, Echo builds a 41 × 41 test arena in code. To use your own map, build it with Nucleoid Creator Tools, mark the regions `spawn_a`, `spawn_b`, `core` and `bounds` (plus an optional `spectator` spot for viewers), export the template to `data/echo/map_template/<name>.nbt`, and add `"map": "echo:<name>"` to the config.
+Without a `map` field in the config, Echo builds a 41 × 41 test arena in code. To use your own map, build it with Nucleoid Creator Tools, mark the regions `spawn_a`, `spawn_b`, `core` and `bounds` (plus an optional `spectator` spot for viewers). A spawn region can be a single block, which uses the 3 × 3 square around it, or a larger area whose free columns become per-round start spots, export the template to `data/echo/map_template/<name>.nbt`, and add `"map": "echo:<name>"` to the config.
 
 ## Building
 
