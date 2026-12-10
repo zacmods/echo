@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "P": "minecraft:glass_pane",
+    "C": "minecraft:compass",
+    "S": "minecraft:iron_sword",
+    "W": "#minecraft:planks"
+  },
+  "pattern": [
+    "III",
+    "PCP",
+    "WSW"
+  ],
+  "result": { "count": 1, "id": "echo:arcade" }
+}

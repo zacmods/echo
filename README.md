@@ -12,8 +12,11 @@ Echo is a server-side Fabric mod built on [Plasmid](https://github.com/NucleoidM
 
 ## Playing
 
-1. Put Echo, Fabric API and Plasmid in the server's `mods` folder.
-2. Run `/game open echo:echo`, then a second player joins with `/game join`.
+1. Put Echo, Fabric API, Plasmid and Polymer in the server's `mods` folder (Plasmid already requires Polymer). Players join with a vanilla client.
+2. Start a match in any of these ways:
+   - **Echo Arcade block:** craft it (iron ingots on top; glass pane, compass, glass pane in the middle; planks, iron sword, planks on the bottom), place it anywhere and right-click it. It joins a match that is waiting for a second player, or opens a new one. No commands or permissions needed. Players see it as a lodestone with an "ECHO" label above it.
+   - **Plasmid portal:** Echo ships the portal `echo:echo`. An admin runs `/game portal connect echo:echo <pos>` once, aimed at a sign (or at an entity with `<entity>`), and from then on right-clicking it works like the Arcade.
+   - **Command:** `/game open echo:echo`, then a second player joins with `/game join`.
 3. The match starts when two players are in.
 
 ## Rules
