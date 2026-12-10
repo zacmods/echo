@@ -38,15 +38,12 @@ public final class EchoWaiting {
         RuntimeLevelConfig levelConfig = new RuntimeLevelConfig()
                 .setGenerator(map.asGenerator(context.server()));
 
-        // Each player's chosen sword, picked from the lobby hotbar
-        Map<UUID, SwordTier> swords = new HashMap<>();
-
         return context.openWithLevel(levelConfig, (activity, level) -> {
             GameWaitingLobby.addTo(activity, config.players());
 
             activity.listen(GameWaitingLobbyEvents.BUILD_UI_LAYOUT, (layout, player) -> {
                 if (activity.getGameSpace().getPlayers().participants().contains(player)) {
-                    layout.addLeading(new SwordPicker(activity.getGameSpace(), player, layout, swords));
+                    layout.addLeading(new SwordPicker(activity.getGameSpace(), player, layout));
                 }
             });
 
@@ -72,6 +69,11 @@ public final class EchoWaiting {
             });
 
             activity.listen(GameActivityEvents.REQUEST_START, () -> {
+                // Lock in each player's sword for the whole match
+                Map<UUID, SwordTier> swords = new HashMap<>();
+                for (var player : activity.getGameSpace().getPlayers().participants()) {
+                    swords.put(player.getUUID(), SwordChoices.get(player.getUUID()));
+                }
                 EchoActive.open(config, activity.getGameSpace(), level, map, Map.copyOf(swords));
                 return GameResult.ok();
             });

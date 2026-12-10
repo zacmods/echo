@@ -15,52 +15,66 @@ import xyz.nucleoid.plasmid.api.game.player.GamePlayerJoiner;
 import xyz.nucleoid.plasmid.api.game.player.JoinIntent;
 import xyz.nucleoid.plasmid.api.registry.PlasmidRegistryKeys;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * What the Echo Arcade does on click: join an Echo match (on any arena) that still has room,
- * otherwise open a new match on a random arena and join it.
+ * Joining and opening Echo matches for the Arcade menu: join a match on the chosen arena
+ * that still has room, otherwise open a new one and join it.
  */
 final class ArcadeJoin {
-    /** A match being opened right now, so two quick clicks share it instead of opening two. */
-    private static @Nullable CompletableFuture<GameSpace> opening;
+    /** Matches being opened right now, so two quick clicks on one arena share a match. */
+    private static final Map<Holder<GameConfig<?>>, CompletableFuture<GameSpace>> OPENING = new HashMap<>();
 
     private ArcadeJoin() {
     }
 
-    static void joinOrOpen(ServerPlayer player) {
+    /** Every installed Echo arena, in the order the game registry lists them. */
+    static List<Holder<GameConfig<?>>> arenas(MinecraftServer server) {
+        return server.registryAccess()
+                .lookupOrThrow(PlasmidRegistryKeys.GAME_CONFIG)
+                .listElements()
+                .filter(entry -> entry.value().type() == Echo.TYPE)
+                .<Holder<GameConfig<?>>>map(entry -> entry)
+                .toList();
+    }
+
+    /** A match on this arena with a player waiting for an opponent, if there is one. */
+    static @Nullable GameSpace waitingMatch(Holder<GameConfig<?>> arena) {
+        for (GameSpace gameSpace : GameSpaceManager.get().getOpenGameSpaces()) {
+            if (gameSpace.getMetadata().isSourceConfig(arena)
+                    && gameSpace.getPlayers().participants().size() == 1) {
+                return gameSpace;
+            }
+        }
+        return null;
+    }
+
+    static void joinOrOpen(ServerPlayer player, Holder<GameConfig<?>> arena) {
         GameSpaceManager manager = GameSpaceManager.get();
         if (manager.inGame(player)) {
             return;
         }
 
-        MinecraftServer server = player.level().getServer();
-
-        // Join a match that is still waiting for players, whichever arena it is on
+        // Join a match on this arena that still has room
         for (GameSpace gameSpace : manager.getOpenGameSpaces()) {
-            if (gameSpace.getMetadata().sourceConfig().value().type() == Echo.TYPE
+            if (gameSpace.getMetadata().isSourceConfig(arena)
                     && GamePlayerJoiner.tryJoin(player, gameSpace, JoinIntent.PLAY).isOk()) {
                 return;
             }
         }
 
-        // None has room: open a new match on a random arena
+        // None has room: open a new match on it
+        MinecraftServer server = player.level().getServer();
+        CompletableFuture<GameSpace> opening = OPENING.get(arena);
         if (opening == null || opening.isCompletedExceptionally()) {
-            List<? extends Holder<GameConfig<?>>> arenas = server.registryAccess()
-                    .lookupOrThrow(PlasmidRegistryKeys.GAME_CONFIG)
-                    .listElements()
-                    .filter(entry -> entry.value().type() == Echo.TYPE)
-                    .toList();
-            if (arenas.isEmpty()) {
-                player.sendSystemMessage(Component.literal("No Echo arenas are installed.").withStyle(ChatFormatting.RED));
-                return;
-            }
-            Holder<GameConfig<?>> config = arenas.get(player.getRandom().nextInt(arenas.size()));
-            opening = manager.open(config);
+            opening = manager.open(arena);
+            OPENING.put(arena, opening);
         }
         opening.handleAsync((gameSpace, throwable) -> {
-            opening = null;
+            OPENING.remove(arena);
             GameResult result = gameSpace != null
                     ? GamePlayerJoiner.tryJoin(player, gameSpace, JoinIntent.PLAY)
                     : GamePlayerJoiner.handleJoinException(throwable);
