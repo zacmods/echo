@@ -22,8 +22,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Echo Arcade: place it anywhere and right-click it to join a waiting Echo match,
- * or open a new one. Server-side only: vanilla clients see a lodestone with a floating label.
+ * The Echo Arcade: place it anywhere and right-click it to open the Echo menu,
+ * where you pick your sword and an arena. Server-side only: vanilla clients see a lodestone with a floating label.
  */
 public final class EchoArcadeBlock extends Block implements PolymerBlock, BlockWithElementHolder {
     /** The vanilla block clients are shown in its place. */
@@ -42,7 +42,7 @@ public final class EchoArcadeBlock extends Block implements PolymerBlock, BlockW
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         // Holding an item also lands here: the default useItemOn falls through to the empty-hand use
         if (player instanceof ServerPlayer serverPlayer) {
-            ArcadeJoin.joinOrOpen(serverPlayer);
+            ArcadeMenu.open(serverPlayer);
         }
         return InteractionResult.SUCCESS;
     }

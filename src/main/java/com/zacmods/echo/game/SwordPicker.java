@@ -12,9 +12,6 @@ import xyz.nucleoid.plasmid.api.game.common.ui.WaitingLobbyUiElement;
 import xyz.nucleoid.plasmid.api.game.common.ui.WaitingLobbyUiLayout;
 import xyz.nucleoid.plasmid.api.util.PlayerUtil;
 
-import java.util.Map;
-import java.util.UUID;
-
 /**
  * Lobby hotbar button: right-click to cycle your sword. A stronger player can take
  * a weaker sword so two players of different skill get an even match.
@@ -23,18 +20,16 @@ final class SwordPicker implements WaitingLobbyUiElement {
     private final GameSpace gameSpace;
     private final ServerPlayer player;
     private final WaitingLobbyUiLayout layout;
-    private final Map<UUID, SwordTier> swords;
 
-    SwordPicker(GameSpace gameSpace, ServerPlayer player, WaitingLobbyUiLayout layout, Map<UUID, SwordTier> swords) {
+    SwordPicker(GameSpace gameSpace, ServerPlayer player, WaitingLobbyUiLayout layout) {
         this.gameSpace = gameSpace;
         this.player = player;
         this.layout = layout;
-        this.swords = swords;
     }
 
     @Override
     public GuiElement createMainElement() {
-        SwordTier sword = this.swords.getOrDefault(this.player.getUUID(), SwordTier.DEFAULT);
+        SwordTier sword = SwordChoices.get(this.player.getUUID());
         return new GuiElementBuilder(sword.item())
                 .setItemName(Component.literal("Sword: " + sword.displayName()).withStyle(ChatFormatting.GOLD))
                 .addLoreLine(Component.literal("Right-click to change").withStyle(ChatFormatting.GRAY))
@@ -48,8 +43,7 @@ final class SwordPicker implements WaitingLobbyUiElement {
     }
 
     private void cycle() {
-        SwordTier next = this.swords.getOrDefault(this.player.getUUID(), SwordTier.DEFAULT).next();
-        this.swords.put(this.player.getUUID(), next);
+        SwordTier next = SwordChoices.cycle(this.player.getUUID());
         this.layout.refresh();
 
         PlayerUtil.playSoundToPlayer(this.player, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.MASTER, 1.0F, 1.0F);
