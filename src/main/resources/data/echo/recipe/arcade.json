@@ -3,15 +3,18 @@
   "category": "misc",
   "key": {
     "I": "minecraft:iron_ingot",
-    "P": "minecraft:glass_pane",
+    "P": "minecraft:echo_shard",
     "C": "minecraft:compass",
     "S": "minecraft:iron_sword",
-    "W": "#minecraft:planks"
+    "W": "minecraft:smooth_stone"
   },
   "pattern": [
     "III",
     "PCP",
     "WSW"
   ],
-  "result": { "count": 1, "id": "echo:arcade" }
+  "result": {
+    "count": 1,
+    "id": "echo:arcade"
+  }
 }
