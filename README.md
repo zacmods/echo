@@ -39,7 +39,9 @@ Echo comes with two arenas, built in code. Each has its own game config:
 | Courtyard | `echo:echo` | Open floor with cover walls and doorways, pillars around the Core, raised side ledges |
 | Skybridge | `echo:skybridge` | Islands over the void joined by bridges. A risky 1-wide bridge runs straight from each spawn to the Core; the long way round passes corner platforms and two shared side islands with bow ledges. Falling off counts as a death. |
 
-The Echo Arcade joins a match that's waiting on any arena, or opens a new match on a random one. Portals: `echo:echo` and `echo:skybridge` open one arena each, and `echo:menu` shows a menu to choose between them. A config picks its built-in arena with `"arena": "courtyard"` or `"arena": "skybridge"`. To use your own map, build it with Nucleoid Creator Tools, mark the regions `spawn_a`, `spawn_b`, `core` and `bounds` (plus an optional `spectator` spot for viewers). A spawn region can be a single block, which uses the 3 × 3 square around it, or a larger area whose free columns become per-round start spots, export the template to `data/echo/map_template/<name>.nbt`, and add `"map": "echo:<name>"` to the config.
+The Echo Arcade joins a match that's waiting on any arena, or opens a new match on a random one. Portals: `echo:echo` and `echo:skybridge` open one arena each, and `echo:menu` shows a menu to choose between them. A config picks its built-in arena with `"arena": "courtyard"` or `"arena": "skybridge"`.
+
+To use your own map, build it with Nucleoid Creator Tools and mark the regions `spawn_a`, `spawn_b`, `core` and `bounds`, plus an optional `spectator` spot for viewers. A spawn region can be a single block, which uses the 3 × 3 square around it, or a larger area whose free columns become per-round start spots. Export the template to `data/echo/map_template/<name>.nbt`, and add `"map": "echo:<name>"` to the config.
 
 ## Building
 
