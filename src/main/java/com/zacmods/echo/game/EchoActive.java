@@ -6,6 +6,9 @@ import com.zacmods.echo.ghost.GhostCombat;
 import com.zacmods.echo.ghost.Recorder;
 import com.zacmods.echo.ghost.RoundRecording;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -23,8 +26,11 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
@@ -70,6 +76,7 @@ public final class EchoActive {
     private final GameSpace gameSpace;
     private final ServerLevel level;
     private final EchoMap map;
+    private final Map<UUID, SwordTier> swords;
     private SidebarWidget sidebar;
 
     private final EnumMap<Side, UUID> players = new EnumMap<>(Side.class);
@@ -88,8 +95,9 @@ public final class EchoActive {
     private int round;
     private @Nullable Side matchWinner;
 
-    private EchoActive(EchoConfig config, GameSpace gameSpace, ServerLevel level, EchoMap map) {
+    private EchoActive(EchoConfig config, GameSpace gameSpace, ServerLevel level, EchoMap map, Map<UUID, SwordTier> swords) {
         this.config = config;
+        this.swords = swords;
         this.gameSpace = gameSpace;
         this.level = level;
         this.map = map;
@@ -100,9 +108,9 @@ public final class EchoActive {
         }
     }
 
-    public static void open(EchoConfig config, GameSpace gameSpace, ServerLevel level, EchoMap map) {
+    public static void open(EchoConfig config, GameSpace gameSpace, ServerLevel level, EchoMap map, Map<UUID, SwordTier> swords) {
         gameSpace.setActivity(activity -> {
-            EchoActive active = new EchoActive(config, gameSpace, level, map);
+            EchoActive active = new EchoActive(config, gameSpace, level, map, swords);
 
             GlobalWidgets widgets = GlobalWidgets.addTo(activity);
             active.sidebar = widgets.addSidebar(Component.literal("ECHO").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -154,6 +162,9 @@ public final class EchoActive {
             this.sideById.put(player.getUUID(), next);
             player.sendSystemMessage(Component.literal("You are ").append(next.label())
                     .append(Component.literal(". First to " + this.config.winsNeeded() + " round wins takes the match.")));
+            this.gameSpace.getPlayers().sendMessage(next.label().append(Component.literal(": " + player.getName().getString() + " with a ")
+                    .withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal(this.swordOf(player).displayName() + " sword").withStyle(ChatFormatting.GOLD)));
             next = next == Side.A ? Side.B : null;
         }
 
@@ -278,7 +289,7 @@ public final class EchoActive {
                 live.put(player, side);
             }
         }
-        this.recorder.start(live);
+        this.recorder.start(live, this::swordOf);
 
         this.gameSpace.getPlayers().showTitle(Component.literal("GO").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), 0, 15, 5);
         this.gameSpace.getPlayers().playSound(SoundEvents.NOTE_BLOCK_PLING.value());
@@ -578,13 +589,31 @@ public final class EchoActive {
 
         var inventory = player.getInventory();
         inventory.clearContent();
-        inventory.setItem(0, new ItemStack(Items.IRON_SWORD));
+        inventory.setItem(0, new ItemStack(this.swordOf(player).item()));
         inventory.setItem(1, new ItemStack(Items.BOW));
         inventory.setItem(8, new ItemStack(Items.ARROW, this.config.arrows()));
-        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
-        player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
-        player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        player.setItemSlot(EquipmentSlot.HEAD, this.armor(Items.IRON_HELMET));
+        player.setItemSlot(EquipmentSlot.CHEST, this.armor(Items.IRON_CHESTPLATE));
+        player.setItemSlot(EquipmentSlot.LEGS, this.armor(Items.IRON_LEGGINGS));
+        player.setItemSlot(EquipmentSlot.FEET, this.armor(Items.IRON_BOOTS));
+    }
+
+    /** Armor with the configured Protection level and no enchantment glint, so players look like their ghosts. */
+    private ItemStack armor(Item item) {
+        ItemStack stack = new ItemStack(item);
+        int protection = this.config.protectionLevel();
+        if (protection > 0) {
+            Holder<Enchantment> enchantment = this.level.registryAccess()
+                    .lookupOrThrow(Registries.ENCHANTMENT)
+                    .getOrThrow(Enchantments.PROTECTION);
+            stack.enchant(enchantment, protection);
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false);
+        }
+        return stack;
+    }
+
+    private SwordTier swordOf(ServerPlayer player) {
+        return this.swords.getOrDefault(player.getUUID(), SwordTier.DEFAULT);
     }
 
     private void removeGhosts() {

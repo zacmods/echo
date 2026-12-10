@@ -12,6 +12,7 @@
   "capture_seconds": 5,
   "wins_needed": 4,
   "countdown_seconds": 3,
-  "arrows": 12,
-  "ghost_health": 10
+  "arrows": 64,
+  "ghost_health": 10,
+  "protection_level": 2
 }

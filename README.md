@@ -22,7 +22,8 @@ Echo is a server-side Fabric mod built on [Plasmid](https://github.com/NucleoidM
 - A round ends when a player dies, a side holds the Core alone for 5 seconds in a row (ghosts count), or 2 minutes pass. Stepping off the Core resets your side's capture; while both sides are on it, capture pauses. On a timeout, the side with more capture progress at that moment wins the round.
 - Each finished round becomes a ghost for both players from the next round on. Ghosts have 10 health (5 hearts).
 - Each round you start on a different spot of your spawn pad, so you never start inside one of your own ghosts.
-- Kit each round: iron armor, iron sword, bow, 12 arrows. No healing.
+- Kit each round: iron armor with Protection II (no glint, so you look like your ghosts), a sword, a bow and a stack of 64 arrows. No healing.
+- Handicap: in the lobby, right-click the sword in your hotbar to pick wooden, stone, iron (default), diamond or netherite. A stronger player can take a weaker sword to even out a match. Your ghosts use the same sword.
 
 All numbers can be changed in `data/echo/plasmid/game/echo.json`.
 
