@@ -2,6 +2,7 @@ package com.zacmods.echo.ghost;
 
 import com.mojang.authlib.GameProfile;
 import com.zacmods.echo.game.Side;
+import com.zacmods.echo.game.SwordTier;
 
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ public record RoundRecording(
         Side side,
         String playerName,
         GameProfile profile,
+        SwordTier sword,
         List<Frame> frames,
         Map<Integer, List<GhostEvent>> eventsByTick
 ) {

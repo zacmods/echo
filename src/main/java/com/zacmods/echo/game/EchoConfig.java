@@ -22,7 +22,8 @@ public record EchoConfig(
         int winsNeeded,
         int countdownSeconds,
         int arrows,
-        float ghostHealth
+        float ghostHealth,
+        int protectionLevel
 ) {
     public static final MapCodec<EchoConfig> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             WaitingLobbyConfig.CODEC.fieldOf("players").forGetter(EchoConfig::players),
@@ -31,8 +32,9 @@ public record EchoConfig(
             Codec.INT.optionalFieldOf("capture_seconds", 5).forGetter(EchoConfig::captureSeconds),
             Codec.INT.optionalFieldOf("wins_needed", 4).forGetter(EchoConfig::winsNeeded),
             Codec.INT.optionalFieldOf("countdown_seconds", 3).forGetter(EchoConfig::countdownSeconds),
-            Codec.INT.optionalFieldOf("arrows", 12).forGetter(EchoConfig::arrows),
-            Codec.FLOAT.optionalFieldOf("ghost_health", 10.0F).forGetter(EchoConfig::ghostHealth)
+            Codec.INT.optionalFieldOf("arrows", 64).forGetter(EchoConfig::arrows),
+            Codec.FLOAT.optionalFieldOf("ghost_health", 10.0F).forGetter(EchoConfig::ghostHealth),
+            Codec.INT.optionalFieldOf("protection_level", 2).forGetter(EchoConfig::protectionLevel)
     ).apply(instance, EchoConfig::new));
 
     public int roundTicks() {

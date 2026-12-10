@@ -25,7 +25,6 @@ import java.util.Optional;
  */
 public final class GhostCombat {
     private static final double REACH = 3.0;
-    private static final float SWORD_DAMAGE = 6.0F;
 
     /** Tells which side an entity (live player or ghost) is on, or null for neither. */
     public interface Sides {
@@ -75,7 +74,7 @@ public final class GhostCombat {
         }
 
         if (target != null) {
-            float damage = SWORD_DAMAGE * (0.2F + strength * strength * 0.8F);
+            float damage = ghost.sword().damage() * (0.2F + strength * strength * 0.8F);
             target.hurtServer(this.level, this.level.damageSources().mobAttack(attacker), damage);
         }
     }

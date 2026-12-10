@@ -1,6 +1,7 @@
 package com.zacmods.echo.ghost;
 
 import com.zacmods.echo.game.Side;
+import com.zacmods.echo.game.SwordTier;
 import com.zacmods.echo.mixin.MannequinAccessor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -43,6 +44,10 @@ public final class Ghost {
 
     public Side side() {
         return this.recording.side();
+    }
+
+    public SwordTier sword() {
+        return this.recording.sword();
     }
 
     public int round() {
@@ -153,7 +158,7 @@ public final class Ghost {
         if (frame.held() != this.shownItem) {
             this.shownItem = frame.held();
             ItemStack stack = switch (frame.held()) {
-                case SWORD -> new ItemStack(Items.IRON_SWORD);
+                case SWORD -> new ItemStack(this.recording.sword().item());
                 case BOW -> new ItemStack(Items.BOW);
                 case NONE -> ItemStack.EMPTY;
             };

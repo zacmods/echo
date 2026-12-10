@@ -13,11 +13,16 @@ import xyz.nucleoid.plasmid.api.game.GameResult;
 import xyz.nucleoid.plasmid.api.game.common.GameWaitingLobby;
 import xyz.nucleoid.plasmid.api.game.event.GameActivityEvents;
 import xyz.nucleoid.plasmid.api.game.event.GamePlayerEvents;
+import xyz.nucleoid.plasmid.api.game.event.GameWaitingLobbyEvents;
 import xyz.nucleoid.plasmid.api.game.player.JoinIntent;
 import xyz.nucleoid.plasmid.api.game.player.JoinOffer;
 import xyz.nucleoid.plasmid.api.game.rule.GameRuleType;
 import xyz.nucleoid.stimuli.event.EventResult;
 import xyz.nucleoid.stimuli.event.player.PlayerDeathEvent;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * The lobby: builds the arena world and waits for two players.
@@ -33,8 +38,17 @@ public final class EchoWaiting {
         RuntimeLevelConfig levelConfig = new RuntimeLevelConfig()
                 .setGenerator(map.asGenerator(context.server()));
 
+        // Each player's chosen sword, picked from the lobby hotbar
+        Map<UUID, SwordTier> swords = new HashMap<>();
+
         return context.openWithLevel(levelConfig, (activity, level) -> {
             GameWaitingLobby.addTo(activity, config.players());
+
+            activity.listen(GameWaitingLobbyEvents.BUILD_UI_LAYOUT, (layout, player) -> {
+                if (activity.getGameSpace().getPlayers().participants().contains(player)) {
+                    layout.addLeading(new SwordPicker(activity.getGameSpace(), player, layout, swords));
+                }
+            });
 
             activity.deny(GameRuleType.PVP);
             activity.deny(GameRuleType.BREAK_BLOCKS);
@@ -58,7 +72,7 @@ public final class EchoWaiting {
             });
 
             activity.listen(GameActivityEvents.REQUEST_START, () -> {
-                EchoActive.open(config, activity.getGameSpace(), level, map);
+                EchoActive.open(config, activity.getGameSpace(), level, map, Map.copyOf(swords));
                 return GameResult.ok();
             });
         });

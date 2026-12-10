@@ -1,10 +1,12 @@
 package com.zacmods.echo.ghost;
 
 import com.zacmods.echo.game.Side;
+import com.zacmods.echo.game.SwordTier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import java.util.function.Function;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,10 +21,10 @@ public final class Recorder {
     private final Map<UUID, Track> tracks = new HashMap<>();
     private int tick = -1;
 
-    public void start(Map<ServerPlayer, Side> players) {
+    public void start(Map<ServerPlayer, Side> players, Function<ServerPlayer, SwordTier> swords) {
         this.tracks.clear();
         this.tick = -1;
-        players.forEach((player, side) -> this.tracks.put(player.getUUID(), new Track(player, side)));
+        players.forEach((player, side) -> this.tracks.put(player.getUUID(), new Track(player, side, swords.apply(player))));
     }
 
     public boolean isRecording() {
@@ -41,7 +43,7 @@ public final class Recorder {
                     player.getX(), player.getY(), player.getZ(),
                     player.getYRot(), player.getXRot(), player.getYHeadRot(), player.yBodyRot,
                     player.isShiftKeyDown() || player.getPose() == Pose.CROUCHING,
-                    heldItem(player.getMainHandItem())
+                    heldItem(player.getMainHandItem(), track.sword)
             ));
         }
     }
@@ -72,7 +74,7 @@ public final class Recorder {
                 continue;
             }
             out.add(new RoundRecording(
-                    round, track.side, track.player.getGameProfile().name(), track.player.getGameProfile(),
+                    round, track.side, track.player.getGameProfile().name(), track.player.getGameProfile(), track.sword,
                     List.copyOf(track.frames), Map.copyOf(track.events)
             ));
         }
@@ -81,11 +83,11 @@ public final class Recorder {
         return out;
     }
 
-    private static Frame.HeldItem heldItem(ItemStack stack) {
+    private static Frame.HeldItem heldItem(ItemStack stack, SwordTier sword) {
         if (stack.is(Items.BOW)) {
             return Frame.HeldItem.BOW;
         }
-        if (stack.is(Items.IRON_SWORD)) {
+        if (stack.is(sword.item())) {
             return Frame.HeldItem.SWORD;
         }
         return Frame.HeldItem.NONE;
@@ -94,12 +96,14 @@ public final class Recorder {
     private static final class Track {
         final ServerPlayer player;
         final Side side;
+        final SwordTier sword;
         final List<Frame> frames = new ArrayList<>(1024);
         final Map<Integer, List<GhostEvent>> events = new HashMap<>();
 
-        Track(ServerPlayer player, Side side) {
+        Track(ServerPlayer player, Side side, SwordTier sword) {
             this.player = player;
             this.side = side;
+            this.sword = sword;
         }
     }
 }
