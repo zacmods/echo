@@ -1,0 +1,19 @@
+{
+  "type": "echo:echo",
+  "name": "Echo: Skybridge",
+  "description": ["Every round you play comes back as a ghost that fights for you.", "Skybridge: islands over the void. Falling off counts as a death."],
+  "icon": { "id": "minecraft:feather" },
+  "arena": "skybridge",
+  "players": {
+    "min": 2,
+    "max": 2,
+    "threshold": 2
+  },
+  "round_seconds": 120,
+  "capture_seconds": 5,
+  "wins_needed": 4,
+  "countdown_seconds": 3,
+  "arrows": 64,
+  "ghost_health": 10,
+  "protection_level": 2
+}

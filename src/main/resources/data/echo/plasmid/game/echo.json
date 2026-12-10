@@ -1,8 +1,9 @@
 {
   "type": "echo:echo",
-  "name": "Echo",
-  "description": ["Every round you play comes back as a ghost that fights for you."],
+  "name": "Echo: Courtyard",
+  "description": ["Every round you play comes back as a ghost that fights for you.", "Courtyard: walls, doorways and side ledges."],
   "icon": { "id": "minecraft:recovery_compass" },
+  "arena": "courtyard",
   "players": {
     "min": 2,
     "max": 2,

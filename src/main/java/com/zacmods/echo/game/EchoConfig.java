@@ -12,11 +12,13 @@ import java.util.Optional;
  * Everything that can be tuned from a game config JSON
  * (data/echo/plasmid/game/*.json).
  *
- * @param map optional map template id; when absent the built-in arena is generated
+ * @param map   optional map template id; when present it is used instead of a built-in arena
+ * @param arena which built-in arena to generate when no map template is given: "courtyard" or "skybridge"
  */
 public record EchoConfig(
         WaitingLobbyConfig players,
         Optional<Identifier> map,
+        String arena,
         int roundSeconds,
         int captureSeconds,
         int winsNeeded,
@@ -28,6 +30,7 @@ public record EchoConfig(
     public static final MapCodec<EchoConfig> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             WaitingLobbyConfig.CODEC.fieldOf("players").forGetter(EchoConfig::players),
             Identifier.CODEC.optionalFieldOf("map").forGetter(EchoConfig::map),
+            Codec.STRING.optionalFieldOf("arena", "courtyard").forGetter(EchoConfig::arena),
             Codec.INT.optionalFieldOf("round_seconds", 120).forGetter(EchoConfig::roundSeconds),
             Codec.INT.optionalFieldOf("capture_seconds", 5).forGetter(EchoConfig::captureSeconds),
             Codec.INT.optionalFieldOf("wins_needed", 4).forGetter(EchoConfig::winsNeeded),

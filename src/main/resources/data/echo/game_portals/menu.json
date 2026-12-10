@@ -1,0 +1,9 @@
+{
+  "type": "plasmid:advanced_menu",
+  "name": "Echo",
+  "icon": "minecraft:recovery_compass",
+  "entries": [
+    { "type": "plasmid:portal", "portal": "echo:echo" },
+    { "type": "plasmid:portal", "portal": "echo:skybridge" }
+  ]
+}
