@@ -42,6 +42,7 @@ public final class EchoMapBuilder {
             case "sinkhole" -> buildSinkhole();
             case "hedgerow" -> buildHedgerow();
             case "garrison" -> buildGarrison();
+            case "foundry" -> buildFoundry();
             default -> throw new GameOpenException(Component.literal("Unknown Echo arena: " + config.arena()));
         };
     }
@@ -141,7 +142,7 @@ public final class EchoMapBuilder {
         metadata.addRegion("spawn_b", spawnB);
         metadata.addRegion("core", core);
         metadata.addRegion("bounds", bounds);
-        addPickups(t, floor + 1, 18, 17, 17, 9, 8, 13);
+        addPickups(t, floor + 1, floor + 1, 18, 17, 17, 9, 8, 13);
         metadata.addRegion("spectator", spectator);
 
         return new EchoMap(t, spawnA, spawnB, core, bounds, spectator);
@@ -205,7 +206,7 @@ public final class EchoMapBuilder {
         metadata.addRegion("spawn_b", spawnB);
         metadata.addRegion("core", core);
         metadata.addRegion("bounds", bounds);
-        addPickups(t, f + 1, 15, 12, 16, 9, 8, 17);
+        addPickups(t, f + 1, f + 1, 15, 12, 16, 9, 8, 17);
         metadata.addRegion("spectator", spectator);
 
         return new EchoMap(t, spawnA, spawnB, core, bounds, spectator);
@@ -359,15 +360,64 @@ public final class EchoMapBuilder {
      * (harmingX, +-harmingZ), and health between each spawn and the Core.
      * The height is found when the match starts, so a spot on a ledge or step still works.
      */
-    private static void addPickups(MapTemplate t, int y, int shardX, int cornerX, int cornerZ, int healthZ, int harmingX, int harmingZ) {
+    private static void addPickups(MapTemplate t, int y, int shardY, int shardX, int cornerX, int cornerZ, int healthZ, int harmingX, int harmingZ) {
         var metadata = t.getMetadata();
         for (int s : new int[]{-1, 1}) {
-            metadata.addRegion("pickup_echo_shard", BlockBounds.ofBlock(new BlockPos(s * shardX, y, 0)));
+            metadata.addRegion("pickup_echo_shard", BlockBounds.ofBlock(new BlockPos(s * shardX, shardY, 0)));
             metadata.addRegion("pickup_tnt", BlockBounds.ofBlock(new BlockPos(-cornerX, y, s * cornerZ)));
             metadata.addRegion("pickup_spectral_arrows", BlockBounds.ofBlock(new BlockPos(cornerX, y, s * cornerZ)));
             metadata.addRegion("pickup_harming_arrows", BlockBounds.ofBlock(new BlockPos(harmingX, y, s * harmingZ)));
             metadata.addRegion("pickup_health", BlockBounds.ofBlock(new BlockPos(0, y, s * healthZ)));
         }
+    }
+
+    /**
+     * Foundry: two levels. A raised balcony runs along the left and right walls, with stairs up
+     * at both ends, and a bridge joins the balconies straight over the Core. From up there you can
+     * shoot down at whoever holds the Core or drop onto it; underneath, the ground stays open, so
+     * fights happen above and below each other. The echo shards sit on the balconies where the
+     * bridge meets them.
+     */
+    public static EchoMap buildFoundry() {
+        MapTemplate t = MapTemplate.createEmpty();
+        final int f = 64;
+        final int deck = f + 4;   // the upper level's floor; you stand on it at f + 5
+
+        BlockState walkway = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+        BlockState steps = Blocks.DEEPSLATE_TILES.defaultBlockState();
+        BlockState pillar = Blocks.POLISHED_BASALT.defaultBlockState();
+        BlockState cover = Blocks.CHISELED_DEEPSLATE.defaultBlockState();
+        BlockState light = Blocks.SHROOMLIGHT.defaultBlockState();
+        walledFloor(t, f, Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState(), Blocks.DEEPSLATE_BRICKS.defaultBlockState());
+
+        // Balconies along the left and right walls, 5 wide, with lights set into the floor
+        mirrorX(t, 13, deck, -12, 17, deck, 12, walkway);
+        mirrorXZ(t, 15, deck, -6, 15, deck, -6, light);
+        mirrorX(t, 15, deck, 0, 15, deck, 0, light);
+        // Pillars holding them up; the ground underneath stays walkable (3 blocks of headroom)
+        mirrorXZ(t, 13, f + 1, -12, 13, deck - 1, -12, pillar);
+        mirrorXZ(t, 13, f + 1, -6, 13, deck - 1, -6, pillar);
+        mirrorXZ(t, 17, f + 1, -6, 17, deck - 1, -6, pillar);
+
+        // Stairs up to each end of each balcony: three 1-block steps, 3 wide
+        for (int step = 0; step < 3; step++) {
+            int z = -15 + step;
+            mirrorXZ(t, 14, f + 1, z, 16, f + 1 + step, z, steps);
+        }
+
+        // The bridge between the balconies, straight over the Core
+        fill(t, -12, deck, -1, 12, deck, 1, walkway);
+
+        // Ground-level cover
+        mirrorZ(t, -3, f + 1, -12, 3, f + 2, -12, cover);              // wall in front of each spawn
+        mirrorZ(t, -4, f + 1, -6, 4, f + 1, -6, cover);                 // low wall on each side of the Core
+        mirrorXZ(t, 9, f + 1, -3, 9, f + 3, -3, pillar);                // pillars beside the bridge
+        mirrorXZ(t, 8, f + 1, -8, 8, f + 1, -8, cover);                 // crates
+
+        fill(t, -1, f, -1, 1, f, 1, Blocks.SEA_LANTERN.defaultBlockState());
+
+        // Echo shards up on the balconies, where the bridge meets them
+        return finish(t, f, f + 1, deck + 1, 15);
     }
 
     /** Places an open door and its three mirrors, turning it to face the same way relative to each mirror. */
@@ -409,6 +459,11 @@ public final class EchoMapBuilder {
      * and z = 17 on floor f, and a 3 x 3 Core whose lowest standing level is coreY.
      */
     private static EchoMap finish(MapTemplate t, int f, int coreY) {
+        return finish(t, f, coreY, f + 1, 18);
+    }
+
+    /** As above, with the echo shards at (+-shardX, shardY, 0) instead of on the ground at the edges. */
+    private static EchoMap finish(MapTemplate t, int f, int coreY, int shardY, int shardX) {
         fill(t, -1, f, -18, 1, f, -16, Blocks.CONCRETE.blue().defaultBlockState());
         fill(t, -1, f, 16, 1, f, 18, Blocks.CONCRETE.red().defaultBlockState());
 
@@ -423,7 +478,7 @@ public final class EchoMapBuilder {
         metadata.addRegion("spawn_b", spawnB);
         metadata.addRegion("core", core);
         metadata.addRegion("bounds", bounds);
-        addPickups(t, f + 1, 18, 17, 17, 9, 8, 13);
+        addPickups(t, f + 1, shardY, shardX, 17, 17, 9, 8, 13);
         metadata.addRegion("spectator", spectator);
 
         return new EchoMap(t, spawnA, spawnB, core, bounds, spectator);
