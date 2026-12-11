@@ -3,6 +3,9 @@ package com.zacmods.echo.ghost;
 import com.zacmods.echo.game.Side;
 import com.zacmods.echo.game.SwordTier;
 import com.zacmods.echo.game.Openables;
+import com.zacmods.echo.game.PickupType;
+import com.zacmods.echo.game.Pickups;
+import com.zacmods.echo.game.ThrownTnt;
 import com.zacmods.echo.game.TeamArmor;
 import com.zacmods.echo.game.TeamColor;
 import com.zacmods.echo.mixin.MannequinAccessor;
@@ -42,6 +45,9 @@ public final class Ghost {
     private int lastSwingTick = -100;
     private Frame.HeldItem shownItem = null;
     private float lastHealth = -1.0F;
+    /** What this ghost has picked up this round; it only throws or fires what it actually has. */
+    private int tnt;
+    private int spectralArrows;
 
     public Ghost(RoundRecording recording, TeamColor color) {
         this.recording = recording;
@@ -69,7 +75,23 @@ public final class Ghost {
         return this.entity != null && !this.dead && !this.finished && !this.entity.isRemoved();
     }
 
-    public void spawn(ServerLevel level, float health) {
+    /** Collects a pickup this ghost walked over. Echo shards only count for live players. */
+    public void collect(PickupType type) {
+        switch (type) {
+            case TNT -> this.tnt++;
+            case SPECTRAL_ARROWS -> this.spectralArrows += Pickups.SPECTRAL_ARROW_COUNT;
+            case HEALTH -> {
+                if (this.entity != null) {
+                    this.entity.heal(Pickups.HEAL);
+                }
+            }
+            case ECHO_SHARD -> {
+            }
+        }
+    }
+
+    public void spawn(ServerLevel level, float baseHealth) {
+        float health = baseHealth + Pickups.SHARD_GHOST_BONUS * this.recording.shards();
         Mannequin mannequin = new Mannequin(EntityTypes.MANNEQUIN, level);
         var maxHealth = mannequin.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth != null) {
@@ -101,6 +123,10 @@ public final class Ghost {
     private Component nameTag(float health) {
         MutableComponent name = Component.literal(this.recording.playerName() + " · R" + this.recording.round())
                 .withStyle(this.color.chatColor());
+        if (this.recording.shards() > 0) {
+            // One star per echo shard this ghost's round collected
+            name.append(Component.literal(" " + "✦".repeat(this.recording.shards())).withStyle(ChatFormatting.AQUA));
+        }
         if (health >= 0.0F) {
             name.append(Component.literal("  ❤ " + (int) Math.ceil(health)).withStyle(ChatFormatting.RED));
         }
@@ -141,7 +167,19 @@ public final class Ghost {
                     this.entity.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
                     combat.melee(this, strength);
                 }
-                case GhostEvent.ArrowShot shot -> combat.shoot(this, shot.power());
+                case GhostEvent.ArrowShot shot -> {
+                    boolean spectral = shot.spectral() && this.spectralArrows > 0;
+                    if (spectral) {
+                        this.spectralArrows--;
+                    }
+                    combat.shoot(this, shot.power(), spectral);
+                }
+                case GhostEvent.TntThrow toss -> {
+                    if (this.tnt > 0 && this.entity.level() instanceof ServerLevel level) {
+                        this.tnt--;
+                        ThrownTnt.throwFrom(level, this.entity);
+                    }
+                }
                 case GhostEvent.Openable use -> {
                     if (this.entity.level() instanceof ServerLevel level) {
                         Openables.set(level, use.pos(), use.open());

@@ -55,6 +55,8 @@ import xyz.nucleoid.plasmid.api.game.player.PlayerIterable;
 import xyz.nucleoid.plasmid.api.game.rule.GameRuleType;
 import xyz.nucleoid.stimuli.event.EventResult;
 import xyz.nucleoid.stimuli.event.block.BlockUseEvent;
+import xyz.nucleoid.stimuli.event.item.ItemUseEvent;
+import xyz.nucleoid.stimuli.event.world.ExplosionDetonatedEvent;
 import xyz.nucleoid.stimuli.event.entity.EntityDamageEvent;
 import xyz.nucleoid.stimuli.event.entity.EntityDeathEvent;
 import xyz.nucleoid.stimuli.event.player.PlayerDeathEvent;
@@ -90,6 +92,9 @@ public final class EchoActive {
     private final Map<Side, TeamColor> colors = new java.util.EnumMap<>(Side.class);
     private SidebarWidget sidebar;
     private TeamManager teams;
+    private Pickups pickups;
+    /** Tick of each player's last TNT throw, so one click never throws twice. */
+    private final Map<UUID, Integer> lastTntThrow = new HashMap<>();
     /** Every door, trapdoor and fence gate in the map as built, restored before each round. */
     private final Map<BlockPos, net.minecraft.world.level.block.state.BlockState> openables = new java.util.HashMap<>();
 
@@ -164,6 +169,12 @@ public final class EchoActive {
             activity.listen(PlayerSwingHandEvent.EVENT, active::onSwing);
             activity.listen(ArrowFireEvent.EVENT, active::onArrowFire);
             activity.listen(BlockUseEvent.EVENT, active::onUseBlock);
+            activity.listen(ItemUseEvent.EVENT, active::onUseItem);
+            // Explosions hurt, but never change the map: ghosts depend on it staying the same
+            activity.listen(ExplosionDetonatedEvent.EVENT, (explosion, blocks) -> {
+                blocks.clear();
+                return EventResult.PASS;
+            });
         });
     }
 
@@ -171,6 +182,7 @@ public final class EchoActive {
 
     private void onEnable() {
         this.paintSpawnPads();
+        this.pickups = new Pickups(this.level, this.map);
         this.findOpenables();
         for (Side side : Side.values()) {
             this.teams.addTeam(teamKey(side), GameTeamConfig.builder()
@@ -319,6 +331,7 @@ public final class EchoActive {
             }
         }
         this.recorder.start(live, this::swordOf);
+        this.pickups.refill();
 
         this.gameSpace.getPlayers().showTitle(Component.literal("GO").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), 0, 15, 5);
         this.gameSpace.getPlayers().playSound(SoundEvents.NOTE_BLOCK_PLING.value());
@@ -338,6 +351,7 @@ public final class EchoActive {
         for (Ghost ghost : this.ghosts) {
             ghost.tick(t, this.combat);
         }
+        this.pickups.tick(t, this.collectors());
 
         for (Side side : Side.values()) {
             ServerPlayer player = this.player(side);
@@ -438,6 +452,7 @@ public final class EchoActive {
         }
         this.phase = Phase.ROUND_END;
         this.phaseTicks = 0;
+        this.pickups.clear();
         this.recordings.addAll(this.recorder.finish(this.round));
 
         Component title;
@@ -475,6 +490,7 @@ public final class EchoActive {
     private void finishMatch() {
         this.phase = Phase.MATCH_END;
         this.phaseTicks = 0;
+        this.pickups.clear();
         this.removeGhosts();
         this.clearArrows();
 
@@ -553,7 +569,8 @@ public final class EchoActive {
         }
         projectile.pickup = AbstractArrow.Pickup.DISALLOWED;
         int charge = tool.getUseDuration(player) - remainingUseTicks;
-        this.recorder.onArrow(player, BowItem.getPowerForTime(charge));
+        boolean spectral = projectile instanceof net.minecraft.world.entity.projectile.arrow.SpectralArrow;
+        this.recorder.onArrow(player, BowItem.getPowerForTime(charge), spectral);
         return EventResult.PASS;
     }
 
@@ -584,6 +601,10 @@ public final class EchoActive {
     private InteractionResult onUseBlock(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
         BlockPos pos = hit.getBlockPos();
         var state = this.level.getBlockState(pos);
+        // Clicking a block while holding TNT throws it, the same as clicking the air
+        if (!Openables.is(state) && hand == InteractionHand.MAIN_HAND && player.getMainHandItem().is(Items.TNT)) {
+            return this.tryThrowTnt(player, hand);
+        }
         if (!Openables.is(state) || hand != InteractionHand.MAIN_HAND) {
             return InteractionResult.FAIL;
         }
@@ -603,6 +624,91 @@ public final class EchoActive {
         Openables.set(this.level, pos, open, player);
         this.recorder.recordOpenable(player, pos, open);
         return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult onUseItem(ServerPlayer player, InteractionHand hand) {
+        if (player.getItemInHand(hand).is(Items.TNT)) {
+            return this.tryThrowTnt(player, hand);
+        }
+        return InteractionResult.PASS;
+    }
+
+    private InteractionResult tryThrowTnt(ServerPlayer player, InteractionHand hand) {
+        if (this.phase != Phase.ROUND || this.liveSideOf(player) == null) {
+            return InteractionResult.FAIL;
+        }
+        Integer last = this.lastTntThrow.get(player.getUUID());
+        if (last != null && this.phaseTicks - last < 5) {
+            return InteractionResult.FAIL;
+        }
+        this.lastTntThrow.put(player.getUUID(), this.phaseTicks);
+        player.getItemInHand(hand).shrink(1);
+        ThrownTnt.throwFrom(this.level, player);
+        this.recorder.onTntThrow(player);
+        return InteractionResult.SUCCESS;
+    }
+
+    /** Everyone who can pick things up this tick: live players first, then ghosts in round order. */
+    private List<Pickups.Collector> collectors() {
+        List<Pickups.Collector> out = new ArrayList<>();
+        for (Side side : Side.values()) {
+            ServerPlayer player = this.player(side);
+            if (player != null) {
+                out.add(new Pickups.Collector() {
+                    @Override
+                    public Vec3 position() {
+                        return player.position();
+                    }
+
+                    @Override
+                    public void collect(PickupType type) {
+                        EchoActive.this.giveLivePickup(player, type);
+                    }
+                });
+            }
+        }
+        for (Ghost ghost : this.ghosts) {
+            if (ghost.isActive() && ghost.entity() != null) {
+                out.add(new Pickups.Collector() {
+                    @Override
+                    public Vec3 position() {
+                        return ghost.entity() != null ? ghost.entity().position() : null;
+                    }
+
+                    @Override
+                    public void collect(PickupType type) {
+                        ghost.collect(type);
+                    }
+                });
+            }
+        }
+        return out;
+    }
+
+    private void giveLivePickup(ServerPlayer player, PickupType type) {
+        switch (type) {
+            case ECHO_SHARD -> this.recorder.onShard(player);
+            case TNT -> {
+                ItemStack tnt = new ItemStack(Items.TNT);
+                tnt.set(DataComponents.ITEM_NAME, Component.literal("TNT (right-click to throw)"));
+                player.getInventory().add(tnt);
+            }
+            case SPECTRAL_ARROWS -> {
+                // In the off hand, so the bow fires them before normal arrows
+                ItemStack offhand = player.getOffhandItem();
+                if (offhand.is(Items.SPECTRAL_ARROW)) {
+                    offhand.grow(Pickups.SPECTRAL_ARROW_COUNT);
+                } else {
+                    if (!offhand.isEmpty()) {
+                        player.getInventory().add(offhand.copy());
+                    }
+                    player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SPECTRAL_ARROW, Pickups.SPECTRAL_ARROW_COUNT));
+                }
+            }
+            case HEALTH -> player.heal(Pickups.HEAL);
+        }
+        player.sendOverlayMessage(Component.literal(type.displayName() + ": ").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(type.hint()).withStyle(ChatFormatting.GRAY)));
     }
 
     private void findOpenables() {
