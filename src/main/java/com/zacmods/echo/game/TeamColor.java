@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -54,6 +55,15 @@ public enum TeamColor {
 
     public MutableComponent label() {
         return Component.literal(this.displayName).withStyle(this.chatColor);
+    }
+
+    public DyeColor dyeColor() {
+        return DyeColor.byName(this.dye, DyeColor.WHITE);
+    }
+
+    /** The dye's color as RGB, for leather armor. */
+    public int armorRgb() {
+        return this.dyeColor().getTextureDiffuseColor() & 0xFFFFFF;
     }
 
     public BlockState concrete() {

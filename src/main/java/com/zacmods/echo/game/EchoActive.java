@@ -19,6 +19,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -42,6 +44,9 @@ import org.jetbrains.annotations.Nullable;
 import xyz.nucleoid.plasmid.api.game.GameCloseReason;
 import xyz.nucleoid.plasmid.api.game.GameSpace;
 import xyz.nucleoid.plasmid.api.game.common.GlobalWidgets;
+import xyz.nucleoid.plasmid.api.game.common.team.GameTeamConfig;
+import xyz.nucleoid.plasmid.api.game.common.team.GameTeamKey;
+import xyz.nucleoid.plasmid.api.game.common.team.TeamManager;
 import xyz.nucleoid.plasmid.api.game.common.widget.SidebarWidget;
 import xyz.nucleoid.plasmid.api.game.event.GameActivityEvents;
 import xyz.nucleoid.plasmid.api.game.event.GamePlayerEvents;
@@ -49,6 +54,7 @@ import xyz.nucleoid.plasmid.api.game.player.JoinOffer;
 import xyz.nucleoid.plasmid.api.game.player.PlayerIterable;
 import xyz.nucleoid.plasmid.api.game.rule.GameRuleType;
 import xyz.nucleoid.stimuli.event.EventResult;
+import xyz.nucleoid.stimuli.event.block.BlockUseEvent;
 import xyz.nucleoid.stimuli.event.entity.EntityDamageEvent;
 import xyz.nucleoid.stimuli.event.entity.EntityDeathEvent;
 import xyz.nucleoid.stimuli.event.player.PlayerDeathEvent;
@@ -83,6 +89,9 @@ public final class EchoActive {
     /** This match's colors, picked once so they stay the same for every round. */
     private final Map<Side, TeamColor> colors = new java.util.EnumMap<>(Side.class);
     private SidebarWidget sidebar;
+    private TeamManager teams;
+    /** Every door, trapdoor and fence gate in the map as built, restored before each round. */
+    private final Map<BlockPos, net.minecraft.world.level.block.state.BlockState> openables = new java.util.HashMap<>();
 
     private final EnumMap<Side, UUID> players = new EnumMap<>(Side.class);
     private final Map<UUID, Side> sideById = new HashMap<>();
@@ -122,11 +131,11 @@ public final class EchoActive {
 
             GlobalWidgets widgets = GlobalWidgets.addTo(activity);
             active.sidebar = widgets.addSidebar(Component.literal("ECHO").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            active.teams = TeamManager.addTo(activity);
 
             activity.allow(GameRuleType.PVP);
             activity.deny(GameRuleType.BREAK_BLOCKS);
             activity.deny(GameRuleType.PLACE_BLOCKS);
-            activity.deny(GameRuleType.USE_BLOCKS);
             activity.deny(GameRuleType.HUNGER);
             activity.deny(GameRuleType.SATURATED_REGENERATION);
             activity.deny(GameRuleType.FALL_DAMAGE);
@@ -154,6 +163,7 @@ public final class EchoActive {
             activity.listen(ProjectileHitEvent.ENTITY, active::onProjectileHit);
             activity.listen(PlayerSwingHandEvent.EVENT, active::onSwing);
             activity.listen(ArrowFireEvent.EVENT, active::onArrowFire);
+            activity.listen(BlockUseEvent.EVENT, active::onUseBlock);
         });
     }
 
@@ -161,6 +171,13 @@ public final class EchoActive {
 
     private void onEnable() {
         this.paintSpawnPads();
+        this.findOpenables();
+        for (Side side : Side.values()) {
+            this.teams.addTeam(teamKey(side), GameTeamConfig.builder()
+                    .setName(this.label(side))
+                    .setColors(GameTeamConfig.Colors.from(this.colors.get(side).dyeColor()))
+                    .build());
+        }
         Side next = Side.A;
         for (ServerPlayer player : this.gameSpace.getPlayers().participants()) {
             if (next == null) {
@@ -168,6 +185,7 @@ public final class EchoActive {
                 continue;
             }
             this.players.put(next, player.getUUID());
+            this.teams.addPlayerTo(player, teamKey(next));
             this.sideById.put(player.getUUID(), next);
             player.sendSystemMessage(Component.literal("You are ").append(this.label(next))
                     .append(Component.literal(". First to " + this.config.winsNeeded() + " round wins takes the match.")));
@@ -219,6 +237,7 @@ public final class EchoActive {
         this.round++;
         this.phase = Phase.COUNTDOWN;
         this.phaseTicks = 0;
+        this.restoreOpenables();
         for (Side side : Side.values()) {
             this.capture.put(side, 0);
         }
@@ -226,7 +245,7 @@ public final class EchoActive {
         this.clearArrows();
         this.removeGhosts();
         for (RoundRecording recording : this.recordings) {
-            Ghost ghost = new Ghost(recording, this.color(recording.side()));
+            Ghost ghost = new Ghost(recording, this.colors.get(recording.side()));
             ghost.spawn(this.level, this.config.ghostHealth());
             if (ghost.entity() != null) {
                 this.ghosts.add(ghost);
@@ -553,6 +572,35 @@ public final class EchoActive {
 
     // ---------------------------------------------------------------- helpers
 
+    private static GameTeamKey teamKey(Side side) {
+        return new GameTeamKey(side.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Live players may open and close doors, trapdoors and fence gates during a round; nothing else. */
+    private InteractionResult onUseBlock(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
+        BlockPos pos = hit.getBlockPos();
+        var state = this.level.getBlockState(pos);
+        if (this.phase == Phase.ROUND && this.liveSideOf(player) != null && Openables.is(state)) {
+            boolean open = !state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN);
+            this.recorder.recordOpenable(player, pos, open);
+            return InteractionResult.PASS;
+        }
+        return InteractionResult.FAIL;
+    }
+
+    private void findOpenables() {
+        for (BlockPos pos : this.map.bounds()) {
+            var state = this.level.getBlockState(pos);
+            if (Openables.is(state)) {
+                this.openables.put(pos.immutable(), state);
+            }
+        }
+    }
+
+    private void restoreOpenables() {
+        this.openables.forEach((pos, state) -> Openables.restore(this.level, pos, state));
+    }
+
     /**
      * Extra life at the start of every round, so there's time to set up and use ghost plays:
      * Health Boost II (14 full hearts), Absorption II (4 more hearts that don't refill),
@@ -647,15 +695,11 @@ public final class EchoActive {
         inventory.setItem(0, new ItemStack(this.swordOf(player).item()));
         inventory.setItem(1, new ItemStack(Items.BOW));
         inventory.setItem(8, new ItemStack(Items.ARROW, this.config.arrows()));
-        player.setItemSlot(EquipmentSlot.HEAD, this.armor(Items.IRON_HELMET));
-        player.setItemSlot(EquipmentSlot.CHEST, this.armor(Items.IRON_CHESTPLATE));
-        player.setItemSlot(EquipmentSlot.LEGS, this.armor(Items.IRON_LEGGINGS));
-        player.setItemSlot(EquipmentSlot.FEET, this.armor(Items.IRON_BOOTS));
+        TeamArmor.equip(player, this.colors.get(side), this::withProtection);
     }
 
     /** Armor with the configured Protection level and no enchantment glint, so players look like their ghosts. */
-    private ItemStack armor(Item item) {
-        ItemStack stack = new ItemStack(item);
+    private ItemStack withProtection(ItemStack stack) {
         int protection = this.config.protectionLevel();
         if (protection > 0) {
             Holder<Enchantment> enchantment = this.level.registryAccess()
