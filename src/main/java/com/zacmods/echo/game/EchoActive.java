@@ -576,19 +576,33 @@ public final class EchoActive {
         return new GameTeamKey(side.name().toLowerCase(java.util.Locale.ROOT));
     }
 
-    /** Live players may open and close doors, trapdoors and fence gates during a round; nothing else. */
+    /**
+     * Live players may open and close doors, trapdoors and fence gates during a round; nothing else.
+     * Echo toggles the block itself and reports the click as handled, so nothing later in the
+     * chain (another mod, say) can undo it.
+     */
     private InteractionResult onUseBlock(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
         BlockPos pos = hit.getBlockPos();
         var state = this.level.getBlockState(pos);
-        // Sneaking with something in hand doesn't open doors in vanilla, so there's nothing to record
-        boolean wontOpen = player.isSecondaryUseActive()
-                && !(player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty());
-        if (this.phase == Phase.ROUND && this.liveSideOf(player) != null && Openables.is(state) && !wontOpen) {
-            boolean open = !state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN);
-            this.recorder.recordOpenable(player, pos, open);
-            return InteractionResult.PASS;
+        if (!Openables.is(state) || hand != InteractionHand.MAIN_HAND) {
+            return InteractionResult.FAIL;
         }
-        return InteractionResult.FAIL;
+        if (this.phase != Phase.ROUND) {
+            player.sendOverlayMessage(Component.literal("Doors open once the round starts").withStyle(ChatFormatting.GRAY));
+            return InteractionResult.FAIL;
+        }
+        if (this.liveSideOf(player) == null) {
+            return InteractionResult.FAIL;
+        }
+        // Sneaking with something in hand doesn't open doors in vanilla either
+        if (player.isSecondaryUseActive() && !(player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty())) {
+            return InteractionResult.FAIL;
+        }
+
+        boolean open = !state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN);
+        Openables.set(this.level, pos, open, player);
+        this.recorder.recordOpenable(player, pos, open);
+        return InteractionResult.SUCCESS;
     }
 
     private void findOpenables() {
