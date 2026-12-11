@@ -56,6 +56,10 @@ public final class Recorder {
         this.addEvent(player, new GhostEvent.ArrowShot(power));
     }
 
+    public void recordOpenable(ServerPlayer player, net.minecraft.core.BlockPos pos, boolean open) {
+        this.addEvent(player, new GhostEvent.Openable(pos.immutable(), open));
+    }
+
     private void addEvent(ServerPlayer player, GhostEvent event) {
         Track track = this.tracks.get(player.getUUID());
         if (track == null || this.tick < 0) {

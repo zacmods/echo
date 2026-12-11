@@ -2,6 +2,9 @@ package com.zacmods.echo.ghost;
 
 import com.zacmods.echo.game.Side;
 import com.zacmods.echo.game.SwordTier;
+import com.zacmods.echo.game.Openables;
+import com.zacmods.echo.game.TeamArmor;
+import com.zacmods.echo.game.TeamColor;
 import com.zacmods.echo.mixin.MannequinAccessor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -31,8 +34,8 @@ public final class Ghost {
     private static final float SWORD_RECHARGE_TICKS = 12.5F;
 
     private final RoundRecording recording;
-    /** The side's color for this match, used for the nametag. */
-    private final ChatFormatting color;
+    /** The side's color for this match, used for the nametag and armor. */
+    private final TeamColor color;
     private @Nullable Mannequin entity;
     private boolean dead;
     private boolean finished;
@@ -40,7 +43,7 @@ public final class Ghost {
     private Frame.HeldItem shownItem = null;
     private float lastHealth = -1.0F;
 
-    public Ghost(RoundRecording recording, ChatFormatting color) {
+    public Ghost(RoundRecording recording, TeamColor color) {
         this.recording = recording;
         this.color = color;
     }
@@ -84,10 +87,7 @@ public final class Ghost {
         mannequin.setNoGravity(true);
         mannequin.setSilent(true);
 
-        mannequin.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        mannequin.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
-        mannequin.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
-        mannequin.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        TeamArmor.equip(mannequin, this.color, stack -> stack);
 
         this.entity = mannequin;
         this.applyFrame(this.recording.frames().getFirst());
@@ -100,7 +100,7 @@ public final class Ghost {
     /** "Steve · R2" in the side's color, plus remaining health once the ghost has been hit. */
     private Component nameTag(float health) {
         MutableComponent name = Component.literal(this.recording.playerName() + " · R" + this.recording.round())
-                .withStyle(this.color);
+                .withStyle(this.color.chatColor());
         if (health >= 0.0F) {
             name.append(Component.literal("  ❤ " + (int) Math.ceil(health)).withStyle(ChatFormatting.RED));
         }
@@ -142,6 +142,11 @@ public final class Ghost {
                     combat.melee(this, strength);
                 }
                 case GhostEvent.ArrowShot shot -> combat.shoot(this, shot.power());
+                case GhostEvent.Openable use -> {
+                    if (this.entity.level() instanceof ServerLevel level) {
+                        Openables.set(level, use.pos(), use.open());
+                    }
+                }
             }
         }
     }

@@ -22,6 +22,10 @@
     {
       "type": "plasmid:portal",
       "portal": "echo:hedgerow"
+    },
+    {
+      "type": "plasmid:portal",
+      "portal": "echo:outpost"
     }
   ]
 }
