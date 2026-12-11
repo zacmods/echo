@@ -58,6 +58,10 @@ public final class EchoMapBuilder {
         if (spawnA == null || spawnB == null || core == null || bounds == null) {
             throw new GameOpenException(Component.literal("Echo map " + id + " needs regions spawn_a, spawn_b, core and bounds"));
         }
+        // Match worlds start at y = 0, so anything lower is never placed
+        if (template.getBounds().min().getY() < 0) {
+            throw new GameOpenException(Component.literal("Echo map " + id + " has blocks below y = 0, outside the match world. Move it higher."));
+        }
         BlockBounds spectator = metadata.getFirstRegionBounds("spectator");
         return new EchoMap(template, spawnA, spawnB, core, bounds, spectator);
     }
