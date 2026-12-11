@@ -40,7 +40,7 @@ final class ArcadeMenu {
         }
 
         SimpleGui gui = new SimpleGui(MenuType.GENERIC_9x2, player, false);
-        gui.setTitle(Component.literal("Echo: pick your sword, then an arena"));
+        gui.setTitle(Component.literal("Echo: choose an arena"));
 
         int[] slots = arenaSlots(arenas.size());
         for (int i = 0; i < slots.length; i++) {
