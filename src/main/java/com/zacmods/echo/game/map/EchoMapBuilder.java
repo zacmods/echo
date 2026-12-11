@@ -141,7 +141,7 @@ public final class EchoMapBuilder {
         metadata.addRegion("spawn_b", spawnB);
         metadata.addRegion("core", core);
         metadata.addRegion("bounds", bounds);
-        addPickups(t, floor + 1, -18, 18, -13, 13, 8);
+        addPickups(t, floor + 1, 18, 17, 17, 9, 8, 13);
         metadata.addRegion("spectator", spectator);
 
         return new EchoMap(t, spawnA, spawnB, core, bounds, spectator);
@@ -205,7 +205,7 @@ public final class EchoMapBuilder {
         metadata.addRegion("spawn_b", spawnB);
         metadata.addRegion("core", core);
         metadata.addRegion("bounds", bounds);
-        addPickups(t, f + 1, -15, 15, -11, 11, 7);
+        addPickups(t, f + 1, 15, 12, 16, 9, 8, 17);
         metadata.addRegion("spectator", spectator);
 
         return new EchoMap(t, spawnA, spawnB, core, bounds, spectator);
@@ -353,17 +353,21 @@ public final class EchoMapBuilder {
     }
 
     /**
-     * Pickup spots: one of each, all on the line z = 0 halfway between the spawns, so every
-     * pickup is the same distance from both sides. Each value is the spot's x position.
+     * Pickup spots, two of each and mirrored so both sides get the same: echo shards at the left
+     * and right edges (as far from one spawn as the other, so they're contested), TNT in the left
+     * corner and spectral arrows in the right corner of each side, harming arrows at
+     * (harmingX, +-harmingZ), and health between each spawn and the Core.
      * The height is found when the match starts, so a spot on a ledge or step still works.
      */
-    private static void addPickups(MapTemplate t, int y, int shardX, int tntX, int spectralX, int harmingX, int healthX) {
+    private static void addPickups(MapTemplate t, int y, int shardX, int cornerX, int cornerZ, int healthZ, int harmingX, int harmingZ) {
         var metadata = t.getMetadata();
-        metadata.addRegion("pickup_echo_shard", BlockBounds.ofBlock(new BlockPos(shardX, y, 0)));
-        metadata.addRegion("pickup_tnt", BlockBounds.ofBlock(new BlockPos(tntX, y, 0)));
-        metadata.addRegion("pickup_spectral_arrows", BlockBounds.ofBlock(new BlockPos(spectralX, y, 0)));
-        metadata.addRegion("pickup_harming_arrows", BlockBounds.ofBlock(new BlockPos(harmingX, y, 0)));
-        metadata.addRegion("pickup_health", BlockBounds.ofBlock(new BlockPos(healthX, y, 0)));
+        for (int s : new int[]{-1, 1}) {
+            metadata.addRegion("pickup_echo_shard", BlockBounds.ofBlock(new BlockPos(s * shardX, y, 0)));
+            metadata.addRegion("pickup_tnt", BlockBounds.ofBlock(new BlockPos(-cornerX, y, s * cornerZ)));
+            metadata.addRegion("pickup_spectral_arrows", BlockBounds.ofBlock(new BlockPos(cornerX, y, s * cornerZ)));
+            metadata.addRegion("pickup_harming_arrows", BlockBounds.ofBlock(new BlockPos(harmingX, y, s * harmingZ)));
+            metadata.addRegion("pickup_health", BlockBounds.ofBlock(new BlockPos(0, y, s * healthZ)));
+        }
     }
 
     /** Places an open door and its three mirrors, turning it to face the same way relative to each mirror. */
@@ -419,7 +423,7 @@ public final class EchoMapBuilder {
         metadata.addRegion("spawn_b", spawnB);
         metadata.addRegion("core", core);
         metadata.addRegion("bounds", bounds);
-        addPickups(t, f + 1, -18, 18, -13, 13, 8);
+        addPickups(t, f + 1, 18, 17, 17, 9, 8, 13);
         metadata.addRegion("spectator", spectator);
 
         return new EchoMap(t, spawnA, spawnB, core, bounds, spectator);
