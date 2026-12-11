@@ -26,6 +26,10 @@
     {
       "type": "plasmid:portal",
       "portal": "echo:outpost"
+    },
+    {
+      "type": "plasmid:portal",
+      "portal": "echo:garrison"
     }
   ]
 }
