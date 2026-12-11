@@ -59,4 +59,12 @@ public enum PickupType {
     public String hint() {
         return this.hint;
     }
+
+    /**
+     * Whether it comes back 15 seconds after being taken. Echo shards don't: there are two per round,
+     * so a player has to decide whether to beat their old ghost to one or let the ghost claim it again.
+     */
+    public boolean respawns() {
+        return this != ECHO_SHARD;
+    }
 }

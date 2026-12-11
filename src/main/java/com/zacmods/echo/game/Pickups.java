@@ -23,8 +23,8 @@ import java.util.List;
 
 /**
  * The pickups in one match: placed from the map's pickup_* regions, shown as floating items,
- * refilled at the start of every round, taken by the first live player or ghost to reach them,
- * and back 15 seconds after being taken.
+ * refilled at the start of every round, and taken by the first live player or ghost to reach them.
+ * Everything but echo shards comes back 15 seconds after being taken.
  */
 public final class Pickups {
     /** Extra health per echo shard for the ghost of the round it was collected in. */
@@ -114,7 +114,7 @@ public final class Pickups {
                 double dy = at.y - spot.pos.y;
                 if (dx * dx + dz * dz <= 1.0 && dy > -0.75 && dy < 1.5) {
                     spot.available = false;
-                    spot.respawnAt = t + RESPAWN_TICKS;
+                    spot.respawnAt = spot.type.respawns() ? t + RESPAWN_TICKS : -1;
                     this.hide(spot);
                     this.level.playSound(null, spot.pos.x, spot.pos.y, spot.pos.z, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.8F, 1.2F);
                     collector.collect(spot.type);
