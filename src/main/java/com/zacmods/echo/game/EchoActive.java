@@ -26,6 +26,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ArrowItem;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -294,6 +296,10 @@ public final class EchoActive {
             ServerPlayer player = this.player(side);
             if (player != null) {
                 live.put(player, side);
+                // Golden apple effects: Regeneration II for 5 seconds, Absorption I for 2 minutes.
+                // resetPlayer clears them before the next round.
+                player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 5 * 20, 1));
+                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 120 * 20, 0));
             }
         }
         this.recorder.start(live, this::swordOf);

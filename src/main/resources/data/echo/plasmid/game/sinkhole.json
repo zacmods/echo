@@ -10,7 +10,7 @@
     "threshold": 2,
     "countdown": { "full_seconds": 10 }
   },
-  "round_seconds": 120,
+  "round_seconds": 180,
   "capture_seconds": 5,
   "wins_needed": 4,
   "countdown_seconds": 3,

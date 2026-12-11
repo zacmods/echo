@@ -31,7 +31,7 @@ public record EchoConfig(
             WaitingLobbyConfig.CODEC.fieldOf("players").forGetter(EchoConfig::players),
             Identifier.CODEC.optionalFieldOf("map").forGetter(EchoConfig::map),
             Codec.STRING.optionalFieldOf("arena", "courtyard").forGetter(EchoConfig::arena),
-            Codec.INT.optionalFieldOf("round_seconds", 120).forGetter(EchoConfig::roundSeconds),
+            Codec.INT.optionalFieldOf("round_seconds", 180).forGetter(EchoConfig::roundSeconds),
             Codec.INT.optionalFieldOf("capture_seconds", 5).forGetter(EchoConfig::captureSeconds),
             Codec.INT.optionalFieldOf("wins_needed", 4).forGetter(EchoConfig::winsNeeded),
             Codec.INT.optionalFieldOf("countdown_seconds", 3).forGetter(EchoConfig::countdownSeconds),
