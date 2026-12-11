@@ -23,12 +23,16 @@ import java.util.List;
 
 /**
  * The pickups in one match: placed from the map's pickup_* regions, shown as floating items,
- * refilled at the start of every round, and taken by the first live player or ghost to reach them.
+ * refilled at the start of every round, taken by the first live player or ghost to reach them,
+ * and back 15 seconds after being taken.
  */
 public final class Pickups {
     /** Extra health per echo shard for the ghost of the round it was collected in. */
     public static final float SHARD_GHOST_BONUS = 8.0F;
     public static final int SPECTRAL_ARROW_COUNT = 6;
+    public static final int HARMING_ARROW_COUNT = 3;
+    /** A pickup comes back this long after someone takes it. */
+    public static final int RESPAWN_TICKS = 15 * 20;
     public static final float HEAL = 6.0F;
 
     /** A live player or ghost that can collect pickups. */
@@ -42,6 +46,8 @@ public final class Pickups {
         final PickupType type;
         final Vec3 pos;
         boolean available;
+        /** Round tick when a taken pickup comes back, or -1. */
+        int respawnAt = -1;
         @Nullable ElementHolder display;
 
         Spot(PickupType type, Vec3 pos) {
@@ -70,6 +76,7 @@ public final class Pickups {
     public void refill() {
         for (Spot spot : this.spots) {
             spot.available = true;
+            spot.respawnAt = -1;
             this.show(spot);
         }
     }
@@ -78,12 +85,19 @@ public final class Pickups {
     public void clear() {
         for (Spot spot : this.spots) {
             spot.available = false;
+            spot.respawnAt = -1;
             this.hide(spot);
         }
     }
 
     public void tick(int t, List<Collector> collectors) {
         for (Spot spot : this.spots) {
+            if (!spot.available && spot.respawnAt >= 0 && t >= spot.respawnAt) {
+                spot.available = true;
+                spot.respawnAt = -1;
+                this.show(spot);
+                this.level.playSound(null, spot.pos.x, spot.pos.y, spot.pos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0F, 1.0F);
+            }
             if (!spot.available) {
                 continue;
             }
@@ -100,6 +114,7 @@ public final class Pickups {
                 double dy = at.y - spot.pos.y;
                 if (dx * dx + dz * dz <= 1.0 && dy > -0.75 && dy < 1.5) {
                     spot.available = false;
+                    spot.respawnAt = t + RESPAWN_TICKS;
                     this.hide(spot);
                     this.level.playSound(null, spot.pos.x, spot.pos.y, spot.pos.z, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.8F, 1.2F);
                     collector.collect(spot.type);
@@ -113,7 +128,7 @@ public final class Pickups {
         this.hide(spot);
         ElementHolder holder = new ElementHolder();
 
-        ItemDisplayElement item = new ItemDisplayElement(new ItemStack(spot.type.icon()));
+        ItemDisplayElement item = new ItemDisplayElement(spot.type.displayStack());
         item.setBillboardMode(Display.BillboardConstraints.CENTER);
         item.setScale(new Vector3f(0.6F));
         item.setOffset(new Vec3(0.0, 0.6, 0.0));
