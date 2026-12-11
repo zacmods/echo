@@ -142,7 +142,7 @@ public final class EchoMapBuilder {
      * <ul>
      *   <li>Each spawn island has a 1-wide bridge straight to the Core: the fast, risky route.</li>
      *   <li>The long way round goes spawn, corner platform, side island, Core, on 3-wide bridges.</li>
-     *   <li>The two side islands are shared by both sides and have a raised ledge for bow lines.</li>
+     *   <li>The two side islands are shared by both sides and have a wall across the middle to hide behind.</li>
      * </ul>
      * Mirrored on both axes, so neither side has an advantage.
      */
@@ -174,9 +174,9 @@ public final class EchoMapBuilder {
         mirrorXZ(t, 3, f + 1, -3, 3, f + 2, -3, cover);                // Core island corner pillars
         mirrorXZ(t, 13, f + 1, -17, 13, f + 2, -17, cover);            // pillar on each corner platform
 
-        // Side island ledges: 2 high with a 1-high step up
-        mirrorX(t, 14, f + 1, -1, 16, f + 2, 1, ledge);
-        mirrorX(t, 13, f + 1, 0, 13, f + 1, 0, ledge);
+        // A 2-high wall across the middle of each side island, with room to walk around both ends,
+        // so you can take cover there from the Core without stepping near an edge
+        mirrorX(t, 13, f + 1, -2, 13, f + 2, 2, ledge);
 
         // Spawn pads and the Core pad
         fill(t, -1, f, -18, 1, f, -16, Blocks.CONCRETE.blue().defaultBlockState());

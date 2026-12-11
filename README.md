@@ -24,9 +24,9 @@ Echo is a server-side Fabric mod built on [Plasmid](https://github.com/NucleoidM
 - Best of 7: first to 4 round wins.
 - A round ends when a player dies, a side holds the Core alone for 5 seconds in a row (ghosts count), or 3 minutes pass. Stepping off the Core resets your side's capture; while both sides are on it, capture pauses. On a timeout, the side with more capture progress at that moment wins the round.
 - Each match gives the two sides random, clearly different colors. Your spawn pad, your name in titles and on the sidebar, and your ghosts' nametags all use your color for the whole match.
-- Each finished round becomes a ghost for both players from the next round on. Ghosts have 10 health (5 hearts).
+- Each finished round becomes a ghost for both players from the next round on. Ghosts have 16 health (8 hearts).
 - Each round you start on a different spot of your spawn pad, so you never start inside one of your own ghosts.
-- Kit each round: iron armor with Protection II (no glint, so you look like your ghosts), a sword, a bow and a stack of 64 arrows. Each round starts with the effects of a golden apple (Regeneration II for 5 seconds, Absorption I for 2 minutes); there is no other healing.
+- Kit each round: iron armor with Protection II (no glint, so you look like your ghosts), a sword, a bow and a stack of 64 arrows. Each round starts with extra life: Health Boost II (14 full hearts), Absorption II (4 more hearts that don't refill), Regeneration II for 5 seconds and then Regeneration I for 2 minutes. Light natural healing is on too, because hunger is off and your food bar stays full.
 - Handicap: in the Echo Arcade menu, or by right-clicking the sword in your lobby hotbar, pick wooden, stone, iron (default), diamond or netherite. A stronger player can take a weaker sword to even out a match. Your ghosts use the same sword.
 
 All numbers can be changed in `data/echo/plasmid/game/echo.json`.
@@ -38,7 +38,7 @@ Echo comes with five arenas, built in code. Each has its own game config:
 | Arena | Game config | Layout |
 | --- | --- | --- |
 | Courtyard | `echo:echo` | Open floor with cover walls and doorways, pillars around the Core, raised side ledges |
-| Skybridge | `echo:skybridge` | Islands over the void joined by bridges. A risky 1-wide bridge runs straight from each spawn to the Core; the long way round passes corner platforms and two shared side islands with bow ledges. Falling off counts as a death. |
+| Skybridge | `echo:skybridge` | Islands over the void joined by bridges. A risky 1-wide bridge runs straight from each spawn to the Core; the long way round passes corner platforms and two shared side islands, each with a wall across the middle to hide behind. Falling off counts as a death. |
 | Ziggurat | `echo:ziggurat` | The Core sits on top of a stepped pyramid: the highest, most exposed spot in the arena. Pillars and low walls around the base. |
 | Sinkhole | `echo:sinkhole` | The Core sits at the bottom of a pit 3 blocks deep with four stairways down. Low walls on the rim give archers cover. |
 | Hedgerow | `echo:hedgerow` | A hedge maze with no high ground. Hedges block sight and arrows, so fights happen at corners and gaps. |
