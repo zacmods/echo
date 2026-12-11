@@ -1,7 +1,11 @@
 package com.zacmods.echo.game;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 
 /**
  * Things that appear around the map at the start of every round. Live players and ghosts
@@ -14,6 +18,8 @@ public enum PickupType {
     TNT("tnt", Items.TNT, "TNT", "Right-click to throw"),
     /** A few spectral arrows: anyone hit glows through walls. */
     SPECTRAL_ARROWS("spectral_arrows", Items.SPECTRAL_ARROW, "Spectral arrows", "Hits glow through walls"),
+    /** Three arrows tipped with Instant Damage I. */
+    HARMING_ARROWS("harming_arrows", Items.TIPPED_ARROW, "Harming arrows", "3 arrows of Instant Damage"),
     /** Heals on the spot. */
     HEALTH("health", Items.GOLDEN_APPLE, "Health", "Heals 3 hearts");
 
@@ -34,8 +40,16 @@ public enum PickupType {
         return "pickup_" + this.id;
     }
 
-    public Item icon() {
-        return this.icon;
+    /** What floats above the spot. */
+    public ItemStack displayStack() {
+        return this == HARMING_ARROWS ? harmingArrows(1) : new ItemStack(this.icon);
+    }
+
+    /** Arrows tipped with Instant Damage I. */
+    public static ItemStack harmingArrows(int count) {
+        ItemStack stack = new ItemStack(Items.TIPPED_ARROW, count);
+        stack.set(DataComponents.POTION_CONTENTS, new PotionContents(Potions.HARMING));
+        return stack;
     }
 
     public String displayName() {

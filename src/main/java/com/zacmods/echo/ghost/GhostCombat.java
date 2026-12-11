@@ -80,15 +80,18 @@ public final class GhostCombat {
     }
 
     /** Fires a real arrow from the ghost along its current look, at the recorded draw power. */
-    public void shoot(Ghost ghost, float power, boolean spectral) {
+    public void shoot(Ghost ghost, float power, ArrowKind kind) {
         Mannequin shooter = ghost.entity();
         if (shooter == null || power < 0.1F) {
             return;
         }
 
-        AbstractArrow arrow = spectral
-                ? new net.minecraft.world.entity.projectile.arrow.SpectralArrow(this.level, shooter, new ItemStack(Items.SPECTRAL_ARROW), new ItemStack(Items.BOW))
-                : new Arrow(this.level, shooter, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+        AbstractArrow arrow = switch (kind) {
+            case SPECTRAL -> new net.minecraft.world.entity.projectile.arrow.SpectralArrow(this.level, shooter, new ItemStack(Items.SPECTRAL_ARROW), new ItemStack(Items.BOW));
+            // The arrow takes its Instant Damage effect from the tipped arrow stack
+            case HARMING -> new Arrow(this.level, shooter, com.zacmods.echo.game.PickupType.harmingArrows(1), new ItemStack(Items.BOW));
+            case NORMAL -> new Arrow(this.level, shooter, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+        };
         arrow.shootFromRotation(shooter, shooter.getXRot(), shooter.getYRot(), 0.0F, power * 3.0F, 1.0F);
         arrow.setCritArrow(power >= 1.0F);
         arrow.pickup = AbstractArrow.Pickup.DISALLOWED;

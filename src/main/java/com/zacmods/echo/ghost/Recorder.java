@@ -52,8 +52,8 @@ public final class Recorder {
         this.addEvent(player, new GhostEvent.Swing());
     }
 
-    public void onArrow(ServerPlayer player, float power, boolean spectral) {
-        this.addEvent(player, new GhostEvent.ArrowShot(power, spectral));
+    public void onArrow(ServerPlayer player, float power, ArrowKind kind) {
+        this.addEvent(player, new GhostEvent.ArrowShot(power, kind));
     }
 
     public void onTntThrow(ServerPlayer player) {

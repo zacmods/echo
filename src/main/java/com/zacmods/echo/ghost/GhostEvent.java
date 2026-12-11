@@ -12,10 +12,10 @@ public sealed interface GhostEvent permits GhostEvent.Swing, GhostEvent.ArrowSho
     /**
      * A bow shot. The direction comes from the frame on the same tick.
      *
-     * @param power    bow draw power from 0 to 1, as vanilla computes it
-     * @param spectral whether the player fired a spectral arrow; the ghost does too if it has one
+     * @param power bow draw power from 0 to 1, as vanilla computes it
+     * @param kind  the arrow the player fired; the ghost fires the same kind if it has one
      */
-    record ArrowShot(float power, boolean spectral) implements GhostEvent {
+    record ArrowShot(float power, ArrowKind kind) implements GhostEvent {
     }
 
     /** A thrown TNT. The ghost throws one too if it picked up TNT this round. */

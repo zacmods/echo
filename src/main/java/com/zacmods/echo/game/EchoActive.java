@@ -1,6 +1,7 @@
 package com.zacmods.echo.game;
 
 import com.zacmods.echo.game.map.EchoMap;
+import com.zacmods.echo.ghost.ArrowKind;
 import com.zacmods.echo.ghost.Ghost;
 import com.zacmods.echo.ghost.GhostCombat;
 import com.zacmods.echo.ghost.Recorder;
@@ -94,7 +95,7 @@ public final class EchoActive {
     private TeamManager teams;
     private Pickups pickups;
     /** Tick of each player's last TNT throw, so one click never throws twice. */
-    private final Map<UUID, Integer> lastTntThrow = new HashMap<>();
+    private final Map<UUID, Long> lastTntThrow = new HashMap<>();
     /** Every door, trapdoor and fence gate in the map as built, restored before each round. */
     private final Map<BlockPos, net.minecraft.world.level.block.state.BlockState> openables = new java.util.HashMap<>();
 
@@ -381,23 +382,35 @@ public final class EchoActive {
         }
     }
 
+    /**
+     * Capture is counted in half-ticks: a side's live player on the Core adds 2 per tick,
+     * and ghosts with no live player add 1, so ghosts alone take twice as long.
+     */
+    private static final int LIVE_RATE = 2;
+    private static final int GHOST_RATE = 1;
+
+    private int captureGoal() {
+        return this.config.captureTicks() * LIVE_RATE;
+    }
+
     /** Counts live players and living ghosts on the Core; returns the side that just finished capturing. */
     private @Nullable Side tickCore(int t) {
         AABB core = this.map.coreBox();
-        boolean a = false;
-        boolean b = false;
+        Map<Side, Integer> rate = new java.util.EnumMap<>(Side.class);
 
         for (Side side : Side.values()) {
             ServerPlayer player = this.player(side);
             if (player != null && player.isAlive() && !player.isSpectator() && core.intersects(player.getBoundingBox())) {
-                if (side == Side.A) a = true; else b = true;
+                rate.put(side, LIVE_RATE);
             }
         }
         for (Ghost ghost : this.ghosts) {
             if (ghost.isActive() && core.intersects(ghost.entity().getBoundingBox())) {
-                if (ghost.side() == Side.A) a = true; else b = true;
+                rate.merge(ghost.side(), GHOST_RATE, Math::max);
             }
         }
+        boolean a = rate.containsKey(Side.A);
+        boolean b = rate.containsKey(Side.B);
 
         // A side's capture resets as soon as nobody from that side is on the Core.
         // While both sides are on it, progress pauses.
@@ -410,17 +423,19 @@ public final class EchoActive {
 
         if (a != b) {
             Side holder = a ? Side.A : Side.B;
-            int progress = this.capture.merge(holder, 1, Integer::sum);
-            if (progress % 4 == 0) {
+            int before = this.capture.get(holder);
+            int progress = this.capture.merge(holder, rate.get(holder), Integer::sum);
+            int step = LIVE_RATE * 20;   // one full-speed second
+            if (t % 4 == 0) {
                 Vec3 c = core.getCenter();
                 this.level.sendParticles(ParticleTypes.END_ROD, c.x, core.minY + 0.2, c.z, 4, 1.0, 0.1, 1.0, 0.01);
             }
-            if (progress % 20 == 0 && progress < this.config.captureTicks()) {
-                // Rising chime: one per second of capture, higher as it nears completion
-                float pitch = 0.6F + 1.2F * progress / (float) this.config.captureTicks();
+            if (progress / step > before / step && progress < this.captureGoal()) {
+                // Rising chime for each second's worth of capture, higher as it nears completion
+                float pitch = 0.6F + 1.2F * progress / (float) this.captureGoal();
                 this.gameSpace.getPlayers().playSound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.8F, pitch);
             }
-            if (progress >= this.config.captureTicks()) {
+            if (progress >= this.captureGoal()) {
                 return holder;
             }
         }
@@ -436,9 +451,11 @@ public final class EchoActive {
 
     private Component coreStatus(boolean a, boolean b) {
         MutableComponent text = Component.literal("Core  ");
-        text.append(this.label(Side.A).append(String.format(" %.1fs", this.capture.get(Side.A) / 20.0F)));
+        // Shown as seconds of a live player's capture, so ghosts alone count up at half speed
+        float perSecond = LIVE_RATE * 20.0F;
+        text.append(this.label(Side.A).append(String.format(" %.1fs", this.capture.get(Side.A) / perSecond)));
         text.append(Component.literal("  |  ").withStyle(ChatFormatting.DARK_GRAY));
-        text.append(this.label(Side.B).append(String.format(" %.1fs", this.capture.get(Side.B) / 20.0F)));
+        text.append(this.label(Side.B).append(String.format(" %.1fs", this.capture.get(Side.B) / perSecond)));
         if (a && b) {
             text.append(Component.literal("  contested").withStyle(ChatFormatting.YELLOW));
         }
@@ -569,8 +586,10 @@ public final class EchoActive {
         }
         projectile.pickup = AbstractArrow.Pickup.DISALLOWED;
         int charge = tool.getUseDuration(player) - remainingUseTicks;
-        boolean spectral = projectile instanceof net.minecraft.world.entity.projectile.arrow.SpectralArrow;
-        this.recorder.onArrow(player, BowItem.getPowerForTime(charge), spectral);
+        ArrowKind kind = projectile instanceof net.minecraft.world.entity.projectile.arrow.SpectralArrow ? ArrowKind.SPECTRAL
+                : projectile.getPickupItemStackOrigin().is(Items.TIPPED_ARROW) ? ArrowKind.HARMING
+                : ArrowKind.NORMAL;
+        this.recorder.onArrow(player, BowItem.getPowerForTime(charge), kind);
         return EventResult.PASS;
     }
 
@@ -637,11 +656,14 @@ public final class EchoActive {
         if (this.phase != Phase.ROUND || this.liveSideOf(player) == null) {
             return InteractionResult.FAIL;
         }
-        Integer last = this.lastTntThrow.get(player.getUUID());
-        if (last != null && this.phaseTicks - last < 5) {
+        // World time, not the round's tick count: that restarts every round, which used to
+        // make throws early in a round look like repeats of one from the round before
+        long now = this.level.getGameTime();
+        Long last = this.lastTntThrow.get(player.getUUID());
+        if (last != null && now - last < 5) {
             return InteractionResult.FAIL;
         }
-        this.lastTntThrow.put(player.getUUID(), this.phaseTicks);
+        this.lastTntThrow.put(player.getUUID(), now);
         player.getItemInHand(hand).shrink(1);
         ThrownTnt.throwFrom(this.level, player);
         this.recorder.onTntThrow(player);
@@ -693,22 +715,25 @@ public final class EchoActive {
                 tnt.set(DataComponents.ITEM_NAME, Component.literal("TNT (right-click to throw)"));
                 player.getInventory().add(tnt);
             }
-            case SPECTRAL_ARROWS -> {
-                // In the off hand, so the bow fires them before normal arrows
-                ItemStack offhand = player.getOffhandItem();
-                if (offhand.is(Items.SPECTRAL_ARROW)) {
-                    offhand.grow(Pickups.SPECTRAL_ARROW_COUNT);
-                } else {
-                    if (!offhand.isEmpty()) {
-                        player.getInventory().add(offhand.copy());
-                    }
-                    player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SPECTRAL_ARROW, Pickups.SPECTRAL_ARROW_COUNT));
-                }
-            }
+            case SPECTRAL_ARROWS -> this.giveSpecialArrows(player, new ItemStack(Items.SPECTRAL_ARROW, Pickups.SPECTRAL_ARROW_COUNT));
+            case HARMING_ARROWS -> this.giveSpecialArrows(player, PickupType.harmingArrows(Pickups.HARMING_ARROW_COUNT));
             case HEALTH -> player.heal(Pickups.HEAL);
         }
         player.sendOverlayMessage(Component.literal(type.displayName() + ": ").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(type.hint()).withStyle(ChatFormatting.GRAY)));
+    }
+
+    /** Puts special arrows in the off hand, so the bow fires them before normal arrows. */
+    private void giveSpecialArrows(ServerPlayer player, ItemStack arrows) {
+        ItemStack offhand = player.getOffhandItem();
+        if (ItemStack.isSameItemSameComponents(offhand, arrows)) {
+            offhand.grow(arrows.getCount());
+            return;
+        }
+        if (!offhand.isEmpty()) {
+            player.getInventory().add(offhand.copy());
+        }
+        player.setItemSlot(EquipmentSlot.OFFHAND, arrows);
     }
 
     private void findOpenables() {
@@ -726,13 +751,13 @@ public final class EchoActive {
 
     /**
      * Extra life at the start of every round, so there's time to set up and use ghost plays:
-     * Health Boost II (14 full hearts), Absorption II (4 more hearts that don't refill),
+     * Health Boost I (12 full hearts), Absorption II (4 more hearts that don't refill),
      * the golden apple's Regeneration II for 5 seconds, then Regeneration I for 2 minutes.
      * resetPlayer clears all of it before the next round.
      */
     private void giveRoundEffects(ServerPlayer player) {
         int wholeRound = this.config.roundTicks() + 20;
-        player.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, wholeRound, 1));
+        player.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, wholeRound, 0));
         player.setHealth(player.getMaxHealth());
         player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, wholeRound, 1));
         // The weaker, longer Regeneration takes over when the stronger one ends

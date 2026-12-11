@@ -48,6 +48,7 @@ public final class Ghost {
     /** What this ghost has picked up this round; it only throws or fires what it actually has. */
     private int tnt;
     private int spectralArrows;
+    private int harmingArrows;
 
     public Ghost(RoundRecording recording, TeamColor color) {
         this.recording = recording;
@@ -80,6 +81,7 @@ public final class Ghost {
         switch (type) {
             case TNT -> this.tnt++;
             case SPECTRAL_ARROWS -> this.spectralArrows += Pickups.SPECTRAL_ARROW_COUNT;
+            case HARMING_ARROWS -> this.harmingArrows += Pickups.HARMING_ARROW_COUNT;
             case HEALTH -> {
                 if (this.entity != null) {
                     this.entity.heal(Pickups.HEAL);
@@ -168,11 +170,14 @@ public final class Ghost {
                     combat.melee(this, strength);
                 }
                 case GhostEvent.ArrowShot shot -> {
-                    boolean spectral = shot.spectral() && this.spectralArrows > 0;
-                    if (spectral) {
-                        this.spectralArrows--;
-                    }
-                    combat.shoot(this, shot.power(), spectral);
+                    ArrowKind kind = switch (shot.kind()) {
+                        case SPECTRAL -> this.spectralArrows-- > 0 ? ArrowKind.SPECTRAL : ArrowKind.NORMAL;
+                        case HARMING -> this.harmingArrows-- > 0 ? ArrowKind.HARMING : ArrowKind.NORMAL;
+                        case NORMAL -> ArrowKind.NORMAL;
+                    };
+                    this.spectralArrows = Math.max(0, this.spectralArrows);
+                    this.harmingArrows = Math.max(0, this.harmingArrows);
+                    combat.shoot(this, shot.power(), kind);
                 }
                 case GhostEvent.TntThrow toss -> {
                     if (this.tnt > 0 && this.entity.level() instanceof ServerLevel level) {
