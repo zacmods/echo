@@ -1,0 +1,20 @@
+{
+  "type": "echo:echo",
+  "name": "Echo: Garrison",
+  "description": ["Every round you play comes back as a ghost that fights for you.", "Garrison: rooms and walls break up every long view."],
+  "icon": { "id": "minecraft:spruce_door" },
+  "arena": "garrison",
+  "players": {
+    "min": 2,
+    "max": 2,
+    "threshold": 2,
+    "countdown": { "full_seconds": 10 }
+  },
+  "round_seconds": 180,
+  "capture_seconds": 5,
+  "wins_needed": 4,
+  "countdown_seconds": 3,
+  "arrows": 64,
+  "ghost_health": 16,
+  "protection_level": 2
+}

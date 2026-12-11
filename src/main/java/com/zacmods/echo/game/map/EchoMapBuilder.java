@@ -8,6 +8,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.BlockState;
 import xyz.nucleoid.map_templates.BlockBounds;
 import xyz.nucleoid.map_templates.MapTemplate;
@@ -37,6 +41,7 @@ public final class EchoMapBuilder {
             case "ziggurat" -> buildZiggurat();
             case "sinkhole" -> buildSinkhole();
             case "hedgerow" -> buildHedgerow();
+            case "garrison" -> buildGarrison();
             default -> throw new GameOpenException(Component.literal("Unknown Echo arena: " + config.arena()));
         };
     }
@@ -297,6 +302,69 @@ public final class EchoMapBuilder {
         fill(t, -1, f, -1, 1, f, 1, Blocks.SEA_LANTERN.defaultBlockState());
 
         return finish(t, f, f + 1);
+    }
+
+    /**
+     * Garrison: walls and rooms break up every long view. Each spawn is inside a room you leave
+     * through doorways on either side. The Core is in a walled courtyard you can only see into
+     * through its openings, and the ones facing the spawns are off-center. Roofed buildings in
+     * the corners, short walls and hay bales fill the ground in between.
+     */
+    public static EchoMap buildGarrison() {
+        MapTemplate t = MapTemplate.createEmpty();
+        final int f = 64;
+
+        BlockState stone = Blocks.STONE_BRICKS.defaultBlockState();
+        BlockState wood = Blocks.SPRUCE_PLANKS.defaultBlockState();
+        BlockState roof = Blocks.DARK_OAK_PLANKS.defaultBlockState();
+        BlockState hay = Blocks.HAY_BLOCK.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        walledFloor(t, f, Blocks.POLISHED_ANDESITE.defaultBlockState(), stone);
+
+        // Walls are 3 high. Each is drawn in one quarter and mirrored into the other three.
+        int[][] spawnRoom = {{0, -12, 5, -12}, {5, -19, 5, -12}};
+        int[][] courtyard = {{0, -6, 2, -6}, {5, -6, 6, -6}, {6, -6, 6, -2}};
+        int[][] sideRoom = {{10, -16, 16, -16}, {10, -10, 16, -10}, {10, -16, 10, -10}, {16, -16, 16, -10}};
+        int[][] dividers = {{9, -3, 14, -3}, {7, -9, 10, -9}, {16, -8, 16, -5}};
+        for (int[] w : spawnRoom) mirrorXZ(t, w[0], f + 1, w[1], w[2], f + 3, w[3], wood);
+        for (int[] w : sideRoom) mirrorXZ(t, w[0], f + 1, w[1], w[2], f + 3, w[3], wood);
+        for (int[] w : courtyard) mirrorXZ(t, w[0], f + 1, w[1], w[2], f + 3, w[3], stone);
+        for (int[] w : dividers) mirrorXZ(t, w[0], f + 1, w[1], w[2], f + 3, w[3], stone);
+
+        // Side rooms get a roof with a light in the middle
+        mirrorXZ(t, 10, f + 4, -16, 16, f + 4, -10, roof);
+        mirrorXZ(t, 13, f + 4, -13, 13, f + 4, -13, Blocks.GLOWSTONE.defaultBlockState());
+
+        // Open doorways (2 high, wall left above): the spawn room's side exits, each side room's south side
+        mirrorXZ(t, 5, f + 1, -15, 5, f + 2, -15, air);
+        mirrorXZ(t, 13, f + 1, -10, 13, f + 2, -10, air);
+        // A door on each side room's west side, placed open
+        doorMirrorXZ(t, Blocks.SPRUCE_DOOR, 10, f + 1, -13, Direction.EAST);
+
+        // Low cover
+        for (int[] c : new int[][]{{18, -7}, {2, -9}, {8, -14}}) {
+            mirrorXZ(t, c[0], f + 1, c[1], c[0], f + 1, c[1], hay);
+        }
+        fill(t, -1, f, -1, 1, f, 1, Blocks.SEA_LANTERN.defaultBlockState());
+
+        return finish(t, f, f + 1);
+    }
+
+    /** Places an open door and its three mirrors, turning it to face the same way relative to each mirror. */
+    private static void doorMirrorXZ(MapTemplate t, Block door, int x, int y, int z, Direction facing) {
+        for (int sx : new int[]{1, -1}) {
+            for (int sz : new int[]{1, -1}) {
+                Direction d = facing;
+                if (sx < 0 && d.getAxis() == Direction.Axis.X) d = d.getOpposite();
+                if (sz < 0 && d.getAxis() == Direction.Axis.Z) d = d.getOpposite();
+                BlockState lower = door.defaultBlockState()
+                        .setValue(DoorBlock.FACING, d)
+                        .setValue(DoorBlock.OPEN, true)
+                        .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
+                t.setBlockState(new BlockPos(sx * x, y, sz * z), lower);
+                t.setBlockState(new BlockPos(sx * x, y + 1, sz * z), lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+            }
+        }
     }
 
     /** A 41 x 41 floor with a 4-high wall around it and invisible barriers above the wall. */
