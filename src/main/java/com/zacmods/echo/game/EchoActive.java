@@ -296,10 +296,7 @@ public final class EchoActive {
             ServerPlayer player = this.player(side);
             if (player != null) {
                 live.put(player, side);
-                // Golden apple effects: Regeneration II for 5 seconds, Absorption I for 2 minutes.
-                // resetPlayer clears them before the next round.
-                player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 5 * 20, 1));
-                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 120 * 20, 0));
+                this.giveRoundEffects(player);
             }
         }
         this.recorder.start(live, this::swordOf);
@@ -309,6 +306,15 @@ public final class EchoActive {
     }
 
     private void tickRound(int t) {
+        if (t == 1) {
+            // In case Health Boost's extra hearts weren't counted yet when beginRound filled them
+            for (Side side : Side.values()) {
+                ServerPlayer player = this.player(side);
+                if (player != null) {
+                    player.setHealth(player.getMaxHealth());
+                }
+            }
+        }
         this.recorder.capture(t);
         for (Ghost ghost : this.ghosts) {
             ghost.tick(t, this.combat);
@@ -546,6 +552,22 @@ public final class EchoActive {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * Extra life at the start of every round, so there's time to set up and use ghost plays:
+     * Health Boost II (14 full hearts), Absorption II (4 more hearts that don't refill),
+     * the golden apple's Regeneration II for 5 seconds, then Regeneration I for 2 minutes.
+     * resetPlayer clears all of it before the next round.
+     */
+    private void giveRoundEffects(ServerPlayer player) {
+        int wholeRound = this.config.roundTicks() + 20;
+        player.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, wholeRound, 1));
+        player.setHealth(player.getMaxHealth());
+        player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, wholeRound, 1));
+        // The weaker, longer Regeneration takes over when the stronger one ends
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120 * 20, 0));
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 5 * 20, 1));
+    }
 
     private MutableComponent label(Side side) {
         return this.colors.get(side).label();

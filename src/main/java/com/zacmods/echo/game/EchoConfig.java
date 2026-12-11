@@ -36,7 +36,7 @@ public record EchoConfig(
             Codec.INT.optionalFieldOf("wins_needed", 4).forGetter(EchoConfig::winsNeeded),
             Codec.INT.optionalFieldOf("countdown_seconds", 3).forGetter(EchoConfig::countdownSeconds),
             Codec.INT.optionalFieldOf("arrows", 64).forGetter(EchoConfig::arrows),
-            Codec.FLOAT.optionalFieldOf("ghost_health", 10.0F).forGetter(EchoConfig::ghostHealth),
+            Codec.FLOAT.optionalFieldOf("ghost_health", 16.0F).forGetter(EchoConfig::ghostHealth),
             Codec.INT.optionalFieldOf("protection_level", 2).forGetter(EchoConfig::protectionLevel)
     ).apply(instance, EchoConfig::new));
 
