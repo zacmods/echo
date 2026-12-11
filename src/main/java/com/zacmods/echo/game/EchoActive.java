@@ -580,7 +580,10 @@ public final class EchoActive {
     private InteractionResult onUseBlock(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
         BlockPos pos = hit.getBlockPos();
         var state = this.level.getBlockState(pos);
-        if (this.phase == Phase.ROUND && this.liveSideOf(player) != null && Openables.is(state)) {
+        // Sneaking with something in hand doesn't open doors in vanilla, so there's nothing to record
+        boolean wontOpen = player.isSecondaryUseActive()
+                && !(player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty());
+        if (this.phase == Phase.ROUND && this.liveSideOf(player) != null && Openables.is(state) && !wontOpen) {
             boolean open = !state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN);
             this.recorder.recordOpenable(player, pos, open);
             return InteractionResult.PASS;
