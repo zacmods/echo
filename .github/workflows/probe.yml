@@ -18,11 +18,12 @@ jobs:
           set +e
           JAR=$(find ~/.gradle -name 'minecraft-merged*.jar' -path '*26.3*' | head -1)
           echo "JAR=$JAR"
-          m() { javap -c -p -cp "$JAR" "$1" | awk -v want="$2" '$0 ~ want {p=1} p {print} p && /^$/ {exit}' | grep -E 'invoke|getstatic|getfield|instanceof|areturn|ifeq|ifne|Method|Field' | sed 's/^ *//' | head -${3:-80}; }
+          m() { javap -c -p -cp "$JAR" "$1" | awk -v want="$2" 'index($0, want) {p=1} p {print} p && /^$/ {exit}' | grep -E 'invoke|getstatic|getfield|instanceof|areturn|ifeq|ifne|Method|Field' | sed 's/^ *//' | head -${3:-80}; }
           echo "== ServerPlayerGameMode.useItemOn"; m net.minecraft.server.level.ServerPlayerGameMode ' useItemOn\(' 120
           echo "== DoorBlock.useWithoutItem"; m net.minecraft.world.level.block.DoorBlock ' useWithoutItem\(' 40
           echo "== FenceGateBlock.useWithoutItem"; m net.minecraft.world.level.block.FenceGateBlock ' useWithoutItem\(' 40
           echo "== handleUseItemOn"; m net.minecraft.server.network.ServerGamePacketListenerImpl ' handleUseItemOn\(' 120
           echo "== BlockBehaviour useItemOn"; m net.minecraft.world.level.block.state.BlockBehaviour ' useItemOn\(' 20
+          echo "== blockActionRestricted body"; m net.minecraft.world.entity.player.Player ' blockActionRestricted(' 40
           echo "== Player blockActionRestricted"; javap -p -cp "$JAR" net.minecraft.world.entity.player.Player | grep -iE 'restricted|mayBuild|mayUse|canInteract'
           echo "== ServerPlayer"; javap -p -cp "$JAR" net.minecraft.server.level.ServerPlayer | grep -iE 'restricted|mayInteract|mayBuild'
