@@ -1,0 +1,28 @@
+name: Probe
+on:
+  push:
+    branches: [ci-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: Resolve Minecraft
+        run: ./gradlew compileJava || true
+      - name: Inspect classes
+        run: |
+          set +e
+          JAR=$(find ~/.gradle -name 'minecraft-merged*.jar' -path '*26.3*' | head -1)
+          echo "JAR=$JAR"
+          m() { javap -c -p -cp "$JAR" "$1" | awk -v want="$2" '$0 ~ want {p=1} p {print} p && /^$/ {exit}' | grep -E 'invoke|getstatic|getfield|instanceof|areturn|ifeq|ifne|Method|Field' | sed 's/^ *//' | head -${3:-80}; }
+          echo "== ServerPlayerGameMode.useItemOn"; m net.minecraft.server.level.ServerPlayerGameMode ' useItemOn\(' 120
+          echo "== DoorBlock.useWithoutItem"; m net.minecraft.world.level.block.DoorBlock ' useWithoutItem\(' 40
+          echo "== FenceGateBlock.useWithoutItem"; m net.minecraft.world.level.block.FenceGateBlock ' useWithoutItem\(' 40
+          echo "== handleUseItemOn"; m net.minecraft.server.network.ServerGamePacketListenerImpl ' handleUseItemOn\(' 120
+          echo "== BlockBehaviour useItemOn"; m net.minecraft.world.level.block.state.BlockBehaviour ' useItemOn\(' 20
+          echo "== Player blockActionRestricted"; javap -p -cp "$JAR" net.minecraft.world.entity.player.Player | grep -iE 'restricted|mayBuild|mayUse|canInteract'
+          echo "== ServerPlayer"; javap -p -cp "$JAR" net.minecraft.server.level.ServerPlayer | grep -iE 'restricted|mayInteract|mayBuild'
