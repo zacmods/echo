@@ -1,6 +1,9 @@
 package com.zacmods.echo.game;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -28,13 +31,28 @@ public final class Openables {
                 && (state.is(BlockTags.WOODEN_DOORS) || state.is(BlockTags.WOODEN_TRAPDOORS) || state.is(BlockTags.FENCE_GATES));
     }
 
-    /** Opens or closes the block like a player would, with sound, for a ghost's replayed use. */
+    /** Opens or closes the block for a ghost's replayed use. */
     public static void set(ServerLevel level, BlockPos pos, boolean open) {
+        set(level, pos, open, null);
+    }
+
+    /**
+     * Opens or closes the block the way vanilla does when a player uses it: sound, the other
+     * door half follows, observers react, and a fence gate opened by a player swings away from them.
+     */
+    public static void set(ServerLevel level, BlockPos pos, boolean open, @Nullable Player player) {
         BlockState state = level.getBlockState(pos);
         if (!is(state) || state.getValue(BlockStateProperties.OPEN) == open) {
             return;
         }
-        level.setBlock(pos, state.setValue(BlockStateProperties.OPEN, open), UPDATE_WITH_SHAPES);
+        BlockState next = state.setValue(BlockStateProperties.OPEN, open);
+        if (player != null && open && state.is(BlockTags.FENCE_GATES)) {
+            Direction facing = player.getDirection();
+            if (state.getValue(BlockStateProperties.HORIZONTAL_FACING) == facing.getOpposite()) {
+                next = next.setValue(BlockStateProperties.HORIZONTAL_FACING, facing);
+            }
+        }
+        level.setBlock(pos, next, UPDATE_WITH_SHAPES);
         level.playSound(null, pos, sound(state, open), SoundSource.BLOCKS, 1.0F, 1.0F);
     }
 
