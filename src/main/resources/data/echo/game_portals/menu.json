@@ -30,6 +30,10 @@
     {
       "type": "plasmid:portal",
       "portal": "echo:garrison"
+    },
+    {
+      "type": "plasmid:portal",
+      "portal": "echo:foundry"
     }
   ]
 }
