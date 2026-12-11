@@ -141,6 +141,7 @@ public final class EchoMapBuilder {
         metadata.addRegion("spawn_b", spawnB);
         metadata.addRegion("core", core);
         metadata.addRegion("bounds", bounds);
+        addPickups(t, floor + 1, 18, 17, 17, 9);
         metadata.addRegion("spectator", spectator);
 
         return new EchoMap(t, spawnA, spawnB, core, bounds, spectator);
@@ -204,6 +205,7 @@ public final class EchoMapBuilder {
         metadata.addRegion("spawn_b", spawnB);
         metadata.addRegion("core", core);
         metadata.addRegion("bounds", bounds);
+        addPickups(t, f + 1, 15, 12, 16, 9);
         metadata.addRegion("spectator", spectator);
 
         return new EchoMap(t, spawnA, spawnB, core, bounds, spectator);
@@ -350,6 +352,22 @@ public final class EchoMapBuilder {
         return finish(t, f, f + 1);
     }
 
+    /**
+     * Pickup spots, mirrored so both sides get the same: echo shards at the left and right edges
+     * (as far from one spawn as the other, so they're contested), TNT in the left corner and
+     * spectral arrows in the right corner of each side, and health between each spawn and the Core.
+     * The height is found when the match starts, so a spot on a ledge or step still works.
+     */
+    private static void addPickups(MapTemplate t, int y, int shardX, int cornerX, int cornerZ, int healthZ) {
+        var metadata = t.getMetadata();
+        for (int s : new int[]{-1, 1}) {
+            metadata.addRegion("pickup_echo_shard", BlockBounds.ofBlock(new BlockPos(s * shardX, y, 0)));
+            metadata.addRegion("pickup_tnt", BlockBounds.ofBlock(new BlockPos(-cornerX, y, s * cornerZ)));
+            metadata.addRegion("pickup_spectral_arrows", BlockBounds.ofBlock(new BlockPos(cornerX, y, s * cornerZ)));
+            metadata.addRegion("pickup_health", BlockBounds.ofBlock(new BlockPos(0, y, s * healthZ)));
+        }
+    }
+
     /** Places an open door and its three mirrors, turning it to face the same way relative to each mirror. */
     private static void doorMirrorXZ(MapTemplate t, Block door, int x, int y, int z, Direction facing) {
         for (int sx : new int[]{1, -1}) {
@@ -403,6 +421,7 @@ public final class EchoMapBuilder {
         metadata.addRegion("spawn_b", spawnB);
         metadata.addRegion("core", core);
         metadata.addRegion("bounds", bounds);
+        addPickups(t, f + 1, 18, 17, 17, 9);
         metadata.addRegion("spectator", spectator);
 
         return new EchoMap(t, spawnA, spawnB, core, bounds, spectator);

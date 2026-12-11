@@ -52,8 +52,20 @@ public final class Recorder {
         this.addEvent(player, new GhostEvent.Swing());
     }
 
-    public void onArrow(ServerPlayer player, float power) {
-        this.addEvent(player, new GhostEvent.ArrowShot(power));
+    public void onArrow(ServerPlayer player, float power, boolean spectral) {
+        this.addEvent(player, new GhostEvent.ArrowShot(power, spectral));
+    }
+
+    public void onTntThrow(ServerPlayer player) {
+        this.addEvent(player, new GhostEvent.TntThrow());
+    }
+
+    /** An echo shard the live player picked up: this round's ghost gets tougher. */
+    public void onShard(ServerPlayer player) {
+        Track track = this.tracks.get(player.getUUID());
+        if (track != null) {
+            track.shards++;
+        }
     }
 
     public void recordOpenable(ServerPlayer player, net.minecraft.core.BlockPos pos, boolean open) {
@@ -78,7 +90,7 @@ public final class Recorder {
                 continue;
             }
             out.add(new RoundRecording(
-                    round, track.side, track.player.getGameProfile().name(), track.player.getGameProfile(), track.sword,
+                    round, track.side, track.player.getGameProfile().name(), track.player.getGameProfile(), track.sword, track.shards,
                     List.copyOf(track.frames), Map.copyOf(track.events)
             ));
         }
@@ -101,6 +113,7 @@ public final class Recorder {
         final ServerPlayer player;
         final Side side;
         final SwordTier sword;
+        int shards;
         final List<Frame> frames = new ArrayList<>(1024);
         final Map<Integer, List<GhostEvent>> events = new HashMap<>();
 

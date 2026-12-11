@@ -24,6 +24,11 @@ Echo is a server-side Fabric mod built on [Plasmid](https://github.com/NucleoidM
 - Best of 7: first to 4 round wins.
 - A round ends when a player dies, a side holds the Core alone for 5 seconds in a row (ghosts count), or 3 minutes pass. Stepping off the Core resets your side's capture; while both sides are on it, capture pauses. On a timeout, the side with more capture progress at that moment wins the round.
 - Each match gives the two sides random, clearly different colors. Your spawn pad, armor, nametag, name in titles and on the sidebar, and your ghosts' armor and nametags all use your color for the whole match.
+- Pickups appear at the start of every round at mirrored spots away from the Core. Live players and ghosts both collect them by walking over them, and whoever gets there first takes it for that round, so a ghost whose route passes a pickup claims it again every round unless someone beats it there or kills it first.
+  - **Echo shard:** this round's ghost gets 4 extra hearts in every later round (and a ✦ on its nametag). Only a live player's pickup counts.
+  - **TNT:** right-click to throw. Your ghost throws it again at the same moment, but only if it picked up TNT that round. Explosions hurt but never break blocks, and your own TNT never hurts your side.
+  - **Spectral arrows (6):** go in your off hand so your bow fires them first; anyone hit glows through walls. Your ghost fires spectral arrows too, as long as it picked them up that round.
+  - **Health:** heals 3 hearts on the spot, for players and ghosts.
 - Wooden doors, trapdoors and fence gates can be opened during a round. Your ghosts open and close them at the same moments you did, and every round starts with them back the way the map was built. Nothing else can be used.
 - Each finished round becomes a ghost for both players from the next round on. Ghosts have 16 health (8 hearts).
 - Each round you start on a different spot of your spawn pad, so you never start inside one of your own ghosts.
@@ -48,7 +53,7 @@ Echo comes with seven arenas. Six are built in code, and Outpost is a map templa
 
 The Echo Arcade menu lists every arena. Portals: `echo:echo`, `echo:skybridge`, `echo:ziggurat`, `echo:sinkhole`, `echo:hedgerow`, `echo:garrison` and `echo:outpost` open one arena each, and `echo:menu` shows a menu to choose between them. A config picks its built-in arena with `"arena"`: `courtyard`, `skybridge`, `ziggurat`, `sinkhole`, `hedgerow` or `garrison`.
 
-To use your own map, build it with Nucleoid Creator Tools and mark the regions `spawn_a`, `spawn_b`, `core` and `bounds`, plus an optional `spectator` spot for viewers. A spawn region can be a single block, which uses the 3 × 3 square around it, or a larger area whose free columns become per-round start spots. Build it above y = 0, because match worlds start there (in a superflat world, raise it first). Export the template to `data/echo/map_template/<name>.nbt`, and add `"map": "echo:<name>"` to the config.
+To use your own map, build it with Nucleoid Creator Tools and mark the regions `spawn_a`, `spawn_b`, `core` and `bounds`, plus an optional `spectator` spot for viewers. A spawn region can be a single block, which uses the 3 × 3 square around it, or a larger area whose free columns become per-round start spots. Build it above y = 0, because match worlds start there (in a superflat world, raise it first). Pickup spots are regions too: `pickup_echo_shard`, `pickup_tnt`, `pickup_spectral_arrows` and `pickup_health`, each a single block where a player can stand (Echo finds the floor within a few blocks if it's slightly off). Export the template to `data/echo/map_template/<name>.nbt`, and add `"map": "echo:<name>"` to the config.
 
 ## Building
 

@@ -16,6 +16,7 @@ public record RoundRecording(
         String playerName,
         GameProfile profile,
         SwordTier sword,
+        int shards,
         List<Frame> frames,
         Map<Integer, List<GhostEvent>> eventsByTick
 ) {
