@@ -19,10 +19,9 @@ jobs:
           JAR=$(find ~/.gradle -name 'minecraft-merged*.jar' -path '*26.3*' | head -1)
           echo "JAR=$JAR"
           m() { javap -c -p -cp "$JAR" "$1" | awk -v want="$2" 'index($0, want) {p=1} p {print} p && /^$/ {exit}' | grep -E 'invoke|getstatic|getfield|instanceof|areturn|ifeq|ifne|Method|Field' | sed 's/^ *//' | head -${3:-80}; }
-          echo "== DedicatedServer.isUnderSpawnProtection"; m net.minecraft.server.dedicated.DedicatedServer ' isUnderSpawnProtection(' 40
-          echo "== MinecraftServer.isUnderSpawnProtection"; m net.minecraft.server.MinecraftServer ' isUnderSpawnProtection(' 30
-          echo "== IntegratedServer"; javap -p -cp "$JAR" net.minecraft.client.server.IntegratedServer | grep -i spawnprotection
-          echo "== ServerLevel.mayInteract"; m net.minecraft.server.level.ServerLevel ' mayInteract(' 30
+          echo "== MultiPlayerGameMode.useItemOn"; m net.minecraft.client.multiplayer.MultiPlayerGameMode ' useItemOn(' 60
+          echo "== MultiPlayerGameMode.performUseItemOn"; m net.minecraft.client.multiplayer.MultiPlayerGameMode ' performUseItemOn(' 80
+          echo "== Minecraft.startUseItem"; m net.minecraft.client.Minecraft ' startUseItem(' 90
           echo "== blockActionRestricted body"; m net.minecraft.world.entity.player.Player ' blockActionRestricted(' 40
           echo "== Player blockActionRestricted"; javap -p -cp "$JAR" net.minecraft.world.entity.player.Player | grep -iE 'restricted|mayBuild|mayUse|canInteract'
           echo "== ServerPlayer"; javap -p -cp "$JAR" net.minecraft.server.level.ServerPlayer | grep -iE 'restricted|mayInteract|mayBuild'
