@@ -8,8 +8,7 @@
     "ZacMods"
   ],
   "contact": {
-    "sources": "https://github.com/zacmods/echo",
-    "issues": "https://github.com/zacmods/echo/issues"
+    "sources": "https://github.com/zacmods/echo"
   },
   "license": "LicenseRef-All-Rights-Reserved",
   "icon": "assets/echo/icon.png",

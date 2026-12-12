@@ -95,9 +95,10 @@ It also works in single player opened to LAN: install the same mods in your own 
 
 Have an idea for an arena, or a map you'd like to see in Echo? Send ZacMods a message here on CurseForge.
 
-## Links
+## Bug reports and ideas
 
-- Source: [github.com/zacmods/echo](https://github.com/zacmods/echo)
-- Bug reports and ideas: [GitHub Issues](https://github.com/zacmods/echo/issues)
+Found a bug, or have an idea? Send ZacMods a message here on CurseForge.
+
+The source code is on [GitHub](https://github.com/zacmods/echo).
 
 All Rights Reserved. You're welcome to use Echo on your servers and in modpacks.
