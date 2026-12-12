@@ -407,7 +407,7 @@ public final class EchoMapBuilder {
                 int z = sz * (-16 + step);
                 // Stairs face the way you climb: toward the balcony, which is toward z = 0
                 BlockState stair = Blocks.DEEPSLATE_TILE_STAIRS.defaultBlockState()
-                        .setValue(StairBlock.FACING, sz < 0 ? Direction.SOUTH : Direction.NORTH);
+                        .setValue(StairBlock.FACING, z < 0 ? Direction.SOUTH : Direction.NORTH);
                 for (int sx : new int[]{-1, 1}) {
                     int x0 = sx < 0 ? -16 : 14;
                     int x1 = sx < 0 ? -14 : 16;
