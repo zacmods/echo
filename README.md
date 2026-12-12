@@ -40,7 +40,7 @@ All numbers can be changed in `data/echo/plasmid/game/echo.json`.
 
 ## Maps
 
-Echo comes with eight arenas. Seven are built in code, and Outpost is a map template. Each has its own game config:
+Echo comes with nine arenas. Seven are built in code, and Outpost and Cinnabar are map templates. Each has its own game config:
 
 | Arena | Game config | Layout |
 | --- | --- | --- |
@@ -49,11 +49,12 @@ Echo comes with eight arenas. Seven are built in code, and Outpost is a map temp
 | Garrison | `echo:garrison` | Rooms and walls break up every long view. Each spawn is inside a room with doorways on both sides; the Core is in a walled courtyard you can only see into through its openings. Roofed corner buildings with doors, short walls and hay bales in between. |
 | Foundry | `echo:foundry` | Two levels. Raised balconies run along the left and right walls with stairs at both ends, and a bridge joins them straight over the Core, so you can shoot down at the Core or drop onto it. The ground underneath stays open. The echo shards are up on the balconies. |
 | Outpost | `echo:outpost` | A walled desert camp. The Core sits in a central courtyard with an opening on each side. Each half has a two-story house with doors, a ladder up to a tower, and high railings. Opening one door at each spawn fires a firework. |
+| Cinnabar | `echo:cinnabar` | A compact arena of 2-wide walkways between void pits, around a raised Core. A window wall in front of each spawn (glass you can see through but not shoot through, with an arrow slit at each end), low walls at the pit edges, and a small booth with a fence gate on each side. Falling into a pit counts as a death. |
 | Ziggurat | `echo:ziggurat` | The Core sits on top of a stepped pyramid: the highest, most exposed spot in the arena. Pillars and low walls around the base. |
 | Sinkhole | `echo:sinkhole` | The Core sits at the bottom of a pit 3 blocks deep with four stairways down. Low walls on the rim give archers cover. |
 | Hedgerow | `echo:hedgerow` | A hedge maze with no high ground. Hedges block sight and arrows, so fights happen at corners and gaps. |
 
-The Echo Arcade menu lists every arena. Portals: `echo:echo`, `echo:skybridge`, `echo:ziggurat`, `echo:sinkhole`, `echo:hedgerow`, `echo:garrison`, `echo:foundry` and `echo:outpost` open one arena each, and `echo:menu` shows a menu to choose between them. A config picks its built-in arena with `"arena"`: `courtyard`, `skybridge`, `ziggurat`, `sinkhole`, `hedgerow`, `garrison` or `foundry`.
+The Echo Arcade menu lists every arena. Portals: `echo:echo`, `echo:skybridge`, `echo:ziggurat`, `echo:sinkhole`, `echo:hedgerow`, `echo:garrison`, `echo:foundry`, `echo:outpost` and `echo:cinnabar` open one arena each, and `echo:menu` shows a menu to choose between them. A config picks its built-in arena with `"arena"`: `courtyard`, `skybridge`, `ziggurat`, `sinkhole`, `hedgerow`, `garrison` or `foundry`.
 
 To use your own map, build it with Nucleoid Creator Tools and mark the regions `spawn_a`, `spawn_b`, `core` and `bounds`, plus an optional `spectator` spot for viewers. A spawn region can be a single block, which uses the 3 × 3 square around it, or a larger area whose free columns become per-round start spots. Build it above y = 0, because match worlds start there (in a superflat world, raise it first). Pickup spots are regions too: `pickup_echo_shard`, `pickup_tnt`, `pickup_spectral_arrows`, `pickup_harming_arrows` and `pickup_health`, each a single block where a player can stand (Echo finds the floor within a few blocks if it's slightly off). Export the template to `data/echo/map_template/<name>.nbt`, and add `"map": "echo:<name>"` to the config.
 
