@@ -6,6 +6,8 @@ Every round you play comes back the next round as a ghost, repeating your exact 
 
 Echo is a server-side minigame built on Plasmid. **Players join with a completely vanilla client.** Nothing to install, no resource pack.
 
+> **Echo 1.0.0 wouldn't start for you?** Sorry about that! Version 1.0.0 needed a library called Plasmid, which isn't on CurseForge, so the CurseForge app couldn't install it for you. **Version 1.0.1 fixes this:** Plasmid now comes built into Echo. Update to 1.0.1 and make sure Fabric API and Polymer are installed, and it's ready to play.
+
 ---
 
 ## How a round works

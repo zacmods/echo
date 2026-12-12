@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 (Minecraft 26.3)
+
+- Plasmid now comes bundled inside Echo, so you no longer need to download it separately. Fabric API and Polymer are the only other mods needed.
+- Fixes Echo not starting for players who installed it through the CurseForge app: 1.0.0 needed Plasmid, which isn't available on CurseForge.
+
 ## 1.0.0 (Minecraft 26.3)
 
 First release.
@@ -14,4 +19,3 @@ First release.
 - Usable doors, trapdoors and fence gates that ghosts open and close too.
 - Plasmid portals for every arena, plus an arena menu, for servers that use signs or NPCs.
 - Fully server-side: players join with a vanilla client.
-- Plasmid comes bundled inside Echo. You only need Fabric API and Polymer alongside it.
