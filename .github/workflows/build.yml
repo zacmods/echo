@@ -26,6 +26,16 @@ jobs:
       - name: Build
         run: ./gradlew build --stacktrace
 
+      - name: Show what's in the jar
+        run: |
+          for jar in build/libs/*.jar; do
+            case "$jar" in *-sources.jar) continue;; esac
+            echo "== $jar ($(stat -c %s "$jar") bytes)"
+            unzip -l "$jar" | grep -v '\.class$' | tail -n +4 | head -60
+            echo "== fabric.mod.json"
+            unzip -p "$jar" fabric.mod.json
+          done
+
       - name: Upload jar
         uses: actions/upload-artifact@v4
         with:

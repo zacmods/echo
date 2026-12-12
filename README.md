@@ -1,4 +1,4 @@
-# Echo
+# Echo: Ghost Duels
 
 A 1v1 arena minigame for Minecraft. Every round you play comes back as a ghost that replays your exact moves, so by round 5 each side has four ghosts plus one live player. Ghost sword swings and arrows are real attacks, and ghosts can capture the Core.
 
@@ -6,9 +6,10 @@ Echo is a server-side Fabric mod built on [Plasmid](https://github.com/NucleoidM
 
 ## Requirements (server)
 
-- Minecraft 26.3, Fabric Loader 0.19+
+- Minecraft 26.3, Fabric Loader 0.19.0 or newer, Java 25
 - Fabric API
-- Plasmid 0.7.x for 26.3
+- Plasmid 0.7.3 or newer for 26.3
+- Polymer (Plasmid needs it too)
 
 ## Playing
 
@@ -36,7 +37,7 @@ Echo is a server-side Fabric mod built on [Plasmid](https://github.com/NucleoidM
 - Kit each round: armor in your team's color (leather dyed to match, with the same protection as iron, plus Protection II without the glint), a sword, a bow and a stack of 64 arrows. Each round starts with extra life: Health Boost I (12 full hearts), Absorption II (4 more hearts that don't refill), Regeneration II for 5 seconds and then Regeneration I for 2 minutes. There is no natural healing.
 - Handicap: in the Echo Arcade menu, or by right-clicking the sword in your lobby hotbar, pick wooden, stone, iron (default), diamond or netherite. A stronger player can take a weaker sword to even out a match. Your ghosts use the same sword.
 
-All numbers can be changed in `data/echo/plasmid/game/echo.json`.
+Round length, capture time, wins needed, ghost health, arrows and Protection level can be changed per arena in its game config, under `data/echo/plasmid/game/`.
 
 ## Maps
 
@@ -65,3 +66,7 @@ To use your own map, build it with Nucleoid Creator Tools and mark the regions `
 ```
 
 The jar lands in `build/libs/`. GitHub Actions builds every push; the jar is attached to each run as the `echo-jar` artifact.
+
+## License
+
+All Rights Reserved. See [LICENSE](LICENSE): you may use Echo, including on servers and in modpacks, but not redistribute or publish modified versions without permission.

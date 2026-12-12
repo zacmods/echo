@@ -2,7 +2,8 @@ plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
-version = project.mod_version
+// The jar is named like echo-1.0.0-mc26.3.jar; the mod itself reports plain 1.0.0
+version = "${project.mod_version}-mc${project.minecraft_version}"
 group = project.maven_group
 
 base {
@@ -21,12 +22,12 @@ dependencies {
 }
 
 processResources {
-    inputs.property "version", project.version
+    inputs.property "version", project.mod_version
     inputs.property "minecraft_version", project.minecraft_version
     filteringCharset "UTF-8"
 
     filesMatching("fabric.mod.json") {
-        expand "version": project.version, "minecraft_version": project.minecraft_version
+        expand "version": project.mod_version, "minecraft_version": project.minecraft_version
     }
 }
 
@@ -42,4 +43,11 @@ java {
         toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
     }
     withSourcesJar()
+}
+
+// Ship the license inside the jar
+jar {
+    from("LICENSE") {
+        rename { "LICENSE_${project.archives_base_name}" }
+    }
 }
