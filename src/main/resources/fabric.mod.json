@@ -2,22 +2,30 @@
   "schemaVersion": 1,
   "id": "echo",
   "version": "${version}",
-  "name": "Echo",
-  "description": "A 1v1 arena minigame where every round you played comes back as a ghost that fights beside you. Server-side only; built on Plasmid.",
-  "authors": ["ZacMods"],
+  "name": "Echo: Ghost Duels",
+  "description": "A 1v1 arena duel where every round you play comes back as a ghost that repeats your exact moves. Plan routes, traps and Core captures across rounds. Server-side: players join with vanilla clients. Built on Plasmid.",
+  "authors": [
+    "ZacMods"
+  ],
   "contact": {
-    "sources": "https://github.com/zacmods/echo"
+    "sources": "https://github.com/zacmods/echo",
+    "issues": "https://github.com/zacmods/echo/issues"
   },
-  "license": "All-Rights-Reserved",
+  "license": "LicenseRef-All-Rights-Reserved",
+  "icon": "assets/echo/icon.png",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.zacmods.echo.Echo"]
+    "main": [
+      "com.zacmods.echo.Echo"
+    ]
   },
-  "mixins": ["echo.mixins.json"],
+  "mixins": [
+    "echo.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.19.0",
     "fabric-api": "*",
-    "plasmid": "*",
+    "plasmid": ">=0.7.3",
     "polymer-core": "*",
     "polymer-virtual-entity": "*",
     "minecraft": "${minecraft_version}"
