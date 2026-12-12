@@ -91,13 +91,9 @@ Echo goes on the **server**. Players don't need to install anything.
 
 It also works in single player opened to LAN: install the same mods in your own game. You need two players for a match.
 
-## Arena ideas
-
-Have an idea for an arena, or a map you'd like to see in Echo? Send ZacMods a message here on CurseForge.
-
 ## Bug reports and ideas
 
-Found a bug, or have an idea? Send ZacMods a message here on CurseForge.
+Found a bug, have an idea, or a map you'd like to see in Echo? Send ZacMods a message here on CurseForge.
 
 The source code is on [GitHub](https://github.com/zacmods/echo).
 
