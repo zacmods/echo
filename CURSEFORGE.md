@@ -85,9 +85,10 @@ Echo goes on the **server**. Players don't need to install anything.
 2. Put these in the server's `mods` folder:
    - **Echo: Ghost Duels**
    - [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api)
-   - [Plasmid](https://modrinth.com/mod/plasmid) 0.7.3 or newer for 26.3
    - [Polymer](https://www.curseforge.com/minecraft/mc-mods/polymer)
 3. Start the server and craft an Echo Arcade.
+
+Echo comes with [Plasmid](https://modrinth.com/mod/plasmid), the minigame library it's built on, so you don't need to download it separately. If you already have a newer Plasmid installed, that one is used instead.
 
 It also works in single player opened to LAN: install the same mods in your own game. You need two players for a match.
 
@@ -97,4 +98,4 @@ Found a bug, have an idea, or a map you'd like to see in Echo? Send ZacMods a me
 
 The source code is on [GitHub](https://github.com/zacmods/echo).
 
-All Rights Reserved. You're welcome to use Echo on your servers and in modpacks.
+All Rights Reserved. You're welcome to use Echo on your servers and in modpacks. The bundled Plasmid is by the Nucleoid team under the LGPL-3.0 license.

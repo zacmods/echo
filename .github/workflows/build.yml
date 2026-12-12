@@ -34,6 +34,14 @@ jobs:
             unzip -l "$jar" | grep -v '\.class$' | tail -n +4 | head -60
             echo "== fabric.mod.json"
             unzip -p "$jar" fabric.mod.json
+            echo "== bundled jars"
+            mkdir -p /tmp/nested && unzip -o -q "$jar" 'META-INF/jars/*' -d /tmp/nested || true
+            for inner in /tmp/nested/META-INF/jars/*.jar; do
+              [ -f "$inner" ] || continue
+              echo "-- $(basename "$inner") ($(stat -c %s "$inner") bytes)"
+              unzip -l "$inner" | grep -iE 'LICENSE|META-INF/jars/' | head -40
+              unzip -p "$inner" fabric.mod.json | head -60
+            done
           done
 
       - name: Upload jar

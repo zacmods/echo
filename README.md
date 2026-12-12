@@ -8,12 +8,13 @@ Echo is a server-side Fabric mod built on [Plasmid](https://github.com/NucleoidM
 
 - Minecraft 26.3, Fabric Loader 0.19.0 or newer, Java 25
 - Fabric API
-- Plasmid 0.7.3 or newer for 26.3
-- Polymer (Plasmid needs it too)
+- Polymer
+
+Plasmid 0.7.3 comes inside the Echo jar, so it doesn't need a separate download. A newer Plasmid in the `mods` folder takes its place.
 
 ## Playing
 
-1. Put Echo, Fabric API, Plasmid and Polymer in the server's `mods` folder (Plasmid already requires Polymer). Players join with a vanilla client.
+1. Put Echo, Fabric API and Polymer in the server's `mods` folder. Players join with a vanilla client.
 2. Start a match in any of these ways:
    - **Echo Arcade block:** craft it (iron ingots on top; echo shard, compass, echo shard in the middle; smooth stone, iron sword, smooth stone on the bottom), place it anywhere and right-click it to open the Echo menu. Pick your sword on the bottom row (no time limit, and it's remembered for later matches), then click an arena on the top row. An arena where someone is waiting glows and names them; clicking it puts you in their match. Otherwise a new match opens. No commands or permissions needed. Players see it as a lodestone with an "ECHO" label above it.
    - **Plasmid portal:** Echo ships a portal for each arena, plus `echo:menu` to choose one. An admin runs `/game portal connect echo:menu <pos>` once, aimed at a sign (or at an entity with `<entity>`), and from then on right-clicking it works like the Arcade.
@@ -74,3 +75,5 @@ Echo lives on CurseForge: send ZacMods a message there.
 ## License
 
 All Rights Reserved. See [LICENSE](LICENSE): you may use Echo, including on servers and in modpacks, but not redistribute or publish modified versions without permission.
+
+The bundled Plasmid is not covered by that license: it is made by the Nucleoid team and distributed under the [LGPL-3.0](https://github.com/NucleoidMC/plasmid/blob/main/LICENSE), and its license file travels inside its own jar.

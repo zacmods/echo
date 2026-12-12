@@ -19,6 +19,9 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     implementation "xyz.nucleoid:plasmid:${project.plasmid_version}"
+    // Plasmid isn't on CurseForge, so Echo carries it inside its own jar.
+    // Fabric loads it from there; a newer Plasmid in the mods folder wins.
+    include "xyz.nucleoid:plasmid:${project.plasmid_version}"
 }
 
 processResources {
