@@ -91,9 +91,9 @@ Echo goes on the **server**. Players don't need to install anything.
 
 It also works in single player opened to LAN: install the same mods in your own game. You need two players for a match.
 
-## Make your own arena
+## Arena ideas
 
-Build a map, mark the spawns, Core and pickup spots as regions with Nucleoid Creator Tools, and export it as a map template. The [README on GitHub](https://github.com/zacmods/echo#maps) explains the details.
+Have an idea for an arena, or a map you'd like to see in Echo? Share it on [GitHub Issues](https://github.com/zacmods/echo/issues).
 
 ## Links
 
