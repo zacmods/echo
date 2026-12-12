@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.BlockState;
 import xyz.nucleoid.map_templates.BlockBounds;
@@ -399,10 +400,23 @@ public final class EchoMapBuilder {
         mirrorXZ(t, 13, f + 1, -6, 13, deck - 1, -6, pillar);
         mirrorXZ(t, 17, f + 1, -6, 17, deck - 1, -6, pillar);
 
-        // Stairs up to each end of each balcony: three 1-block steps, 3 wide
-        for (int step = 0; step < 3; step++) {
-            int z = -15 + step;
-            mirrorXZ(t, 14, f + 1, z, 16, f + 1 + step, z, steps);
+        // Stairs up to each end of each balcony, 3 wide: four stair blocks you can walk up without
+        // jumping, solid underneath, the last one level with the balcony floor
+        for (int step = 0; step < 4; step++) {
+            for (int sz : new int[]{-1, 1}) {
+                int z = sz * (-16 + step);
+                // Stairs face the way you climb: toward the balcony, which is toward z = 0
+                BlockState stair = Blocks.DEEPSLATE_TILE_STAIRS.defaultBlockState()
+                        .setValue(StairBlock.FACING, sz < 0 ? Direction.SOUTH : Direction.NORTH);
+                for (int sx : new int[]{-1, 1}) {
+                    int x0 = sx < 0 ? -16 : 14;
+                    int x1 = sx < 0 ? -14 : 16;
+                    if (step > 0) {
+                        fill(t, x0, f + 1, z, x1, f + step, z, steps);
+                    }
+                    fill(t, x0, f + 1 + step, z, x1, f + 1 + step, z, stair);
+                }
+            }
         }
 
         // The bridge between the balconies, straight over the Core
