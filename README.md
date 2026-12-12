@@ -67,6 +67,10 @@ To use your own map, build it with Nucleoid Creator Tools and mark the regions `
 
 The jar lands in `build/libs/`. GitHub Actions builds every push; the jar is attached to each run as the `echo-jar` artifact.
 
+## Bug reports and ideas
+
+Echo lives on CurseForge: send ZacMods a message there.
+
 ## License
 
 All Rights Reserved. See [LICENSE](LICENSE): you may use Echo, including on servers and in modpacks, but not redistribute or publish modified versions without permission.
