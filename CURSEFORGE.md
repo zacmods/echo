@@ -93,7 +93,7 @@ It also works in single player opened to LAN: install the same mods in your own 
 
 ## Arena ideas
 
-Have an idea for an arena, or a map you'd like to see in Echo? Share it on [GitHub Issues](https://github.com/zacmods/echo/issues).
+Have an idea for an arena, or a map you'd like to see in Echo? Send ZacMods a message here on CurseForge.
 
 ## Links
 
